@@ -17,7 +17,10 @@
 #    ./azure/azure-deploy.sh --sil         tüm Azure kaynaklarını sil
 #
 #  Ayarlar (isteğe bağlı ortam değişkenleri):
-#    LOCATION=westeurope   RG=sporsalonu-rg
+#    LOCATION=westeurope   RG=sporsalonu-rg   EK=<isimlere eklenecek sonek>
+#    SQL_YUKLEME=sqlcmd    (varsayılan) SQL scripti bu bilgisayardan sqlcmd ile yüklenir
+#    SQL_YUKLEME=uygulama  1433 portu kapalıysa: script Azure'daki uygulama tarafından
+#                          bir kereliğine çalıştırılır (sqlcmd gerekmez)
 #
 #  Oluşturulan isimler ve şifreler azure/.azure-deploy.env dosyasına
 #  kaydedilir (git'e eklenmez). Script tekrar çalıştırıldığında aynı
@@ -45,8 +48,11 @@ esac
 
 # ------------------------------------------------------------- 0. Kontroller
 adim "Gereksinimler kontrol ediliyor"
+SQL_YUKLEME="${SQL_YUKLEME:-sqlcmd}"
+araclar="az dotnet npm zip curl openssl"
+[ "$SQL_YUKLEME" = sqlcmd ] && araclar="$araclar sqlcmd"
 eksik=0
-for arac in az sqlcmd dotnet npm zip curl openssl; do
+for arac in $araclar; do
   if ! command -v "$arac" >/dev/null 2>&1; then kirmizi "  eksik: $arac"; eksik=1; fi
 done
 if [ "$eksik" = 1 ]; then
@@ -67,7 +73,7 @@ if [ -f "$AYAR_DOSYASI" ]; then
   source "$AYAR_DOSYASI"
   yesil "  Kayıtlı ayarlar kullanılıyor: $AYAR_DOSYASI"
 else
-  EK="$(openssl rand -hex 3)"
+  EK="${EK:-$(openssl rand -hex 3)}"
   RG="${RG:-sporsalonu-rg}"
   LOCATION="${LOCATION:-westeurope}"
   SQL_SUNUCU="sporsalonu-sql-$EK"
@@ -118,10 +124,14 @@ fi
 # Azure servisleri (App Service) ve bu bilgisayar veritabanına erişebilsin
 az sql server firewall-rule create -g "$RG" -s "$SQL_SUNUCU" -n AzureServisleri \
   --start-ip-address 0.0.0.0 --end-ip-address 0.0.0.0 -o none
-BENIM_IP="$(curl -fsS https://api.ipify.org)"
-az sql server firewall-rule create -g "$RG" -s "$SQL_SUNUCU" -n KurulumBilgisayari \
-  --start-ip-address "$BENIM_IP" --end-ip-address "$BENIM_IP" -o none
-yesil "  Güvenlik duvarı: Azure servisleri + $BENIM_IP"
+if [ "$SQL_YUKLEME" = sqlcmd ]; then
+  BENIM_IP="$(curl -fsS https://api.ipify.org)"
+  az sql server firewall-rule create -g "$RG" -s "$SQL_SUNUCU" -n KurulumBilgisayari \
+    --start-ip-address "$BENIM_IP" --end-ip-address "$BENIM_IP" -o none
+  yesil "  Güvenlik duvarı: Azure servisleri + $BENIM_IP"
+else
+  yesil "  Güvenlik duvarı: Azure servisleri"
+fi
 
 adim "Veritabanı: $SQL_DB (Turkish_CI_AS)"
 DB_YENI=0
@@ -142,7 +152,11 @@ if ! az sql db show -g "$RG" -s "$SQL_SUNUCU" -n "$SQL_DB" -o none 2>/dev/null; 
   fi
 fi
 
-if [ "$DB_YENI" = 1 ] || [ "$RESET_DB" = 1 ]; then
+KURULUM_UYGULAMADA=0
+if { [ "$DB_YENI" = 1 ] || [ "$RESET_DB" = 1 ]; } && [ "$SQL_YUKLEME" = uygulama ]; then
+  KURULUM_UYGULAMADA=1
+  sari "  SQL scripti yayından sonra Azure'daki uygulama tarafından yüklenecek."
+elif [ "$DB_YENI" = 1 ] || [ "$RESET_DB" = 1 ]; then
   adim "Tablolar, trigger'lar, view'lar, prosedürler ve örnek veriler yükleniyor"
   # Azure SQL'de CREATE DATABASE / USE kullanılamaz: scriptin ilk bölümü çıkarılır
   sed '/^IF DB_ID(N.SporSalonuDB.) IS NULL/,/^USE SporSalonuDB;/d' \
@@ -185,13 +199,34 @@ adim ".NET API yayınlanıyor"
 dotnet publish "$KOK/backend/SporSalonu.Api/SporSalonu.Api.csproj" -c Release -o "$GECICI/yayin" --nologo -v q
 mkdir -p "$GECICI/yayin/wwwroot"
 cp -R "$KOK/frontend/dist/." "$GECICI/yayin/wwwroot/"
+if [ "$KURULUM_UYGULAMADA" = 1 ]; then
+  mkdir -p "$GECICI/yayin/kurulum"
+  cp "$KOK/database/SporSalonuDB.sql" "$GECICI/yayin/kurulum/"
+  az webapp config appsettings set -g "$RG" -n "$WEBAPP" --settings VERITABANI_KUR=1 -o none
+fi
 ( cd "$GECICI/yayin" && zip -qr "$GECICI/paket.zip" . )
 
 adim "Azure'a yükleniyor (1-3 dakika)"
 az webapp deploy -g "$RG" -n "$WEBAPP" --src-path "$GECICI/paket.zip" --type zip --async false -o none
 
-# ------------------------------------------------------------- 6. Kontrol
 ADRES="https://$WEBAPP.azurewebsites.net"
+
+if [ "$KURULUM_UYGULAMADA" = 1 ]; then
+  adim "Veritabanı uygulama içinden kuruluyor (SporSalonuDB.sql)"
+  durum=""
+  for _ in $(seq 1 60); do
+    rapor="$(curl -s "$ADRES/api/kurulum/rapor" || true)"
+    durum="$(printf '%s' "$rapor" | sed -n 's/^DURUM: //p')"
+    { [ "$durum" = tamamlandi ] || [ "$durum" = hata ]; } && break
+    sleep 10
+  done
+  printf '%s\n' "$rapor" | grep -E "TEST|tamamlandı|HATA|batch" | sed 's/^/  /' || true
+  # Kurulum anahtarı kaldırılır; uygulama yeniden başlar ve /api/kurulum kapanır
+  az webapp config appsettings delete -g "$RG" -n "$WEBAPP" --setting-names VERITABANI_KUR -o none
+  [ "$durum" = tamamlandi ] || { kirmizi "  Veritabanı kurulumu tamamlanamadı (durum: ${durum:-yanıt yok})."; exit 1; }
+fi
+
+# ------------------------------------------------------------- 6. Kontrol
 adim "Uygulama kontrol ediliyor: $ADRES"
 for _ in $(seq 1 18); do
   kod="$(curl -s -o /dev/null -w '%{http_code}' "$ADRES/api/paketler" || true)"

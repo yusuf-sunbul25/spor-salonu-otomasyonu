@@ -128,4 +128,15 @@ if (arayuzVar)
 else
     app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 
+// ---------------------------------------------------------------- Tek seferlik DB kurulumu (isteğe bağlı)
+if (VeritabaniKurulumu.Etkin(app.Configuration))
+{
+    var dosya = Path.Combine(AppContext.BaseDirectory, "kurulum", "SporSalonuDB.sql");
+    app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => VeritabaniKurulumu.CalistirAsync(
+        app.Configuration.GetConnectionString("SporSalonuDB")!, dosya, app.Logger)));
+    app.MapGet("/api/kurulum/rapor", () => Results.Text(
+        $"DURUM: {VeritabaniKurulumu.Durum}\n\n{VeritabaniKurulumu.Rapor}", "text/plain; charset=utf-8"))
+        .ExcludeFromDescription();
+}
+
 app.Run();
