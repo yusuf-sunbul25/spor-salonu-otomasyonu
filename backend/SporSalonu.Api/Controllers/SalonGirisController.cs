@@ -73,7 +73,7 @@ public class SalonGirisController : ControllerBase
     {
         using var conn = _db.Olustur();
         var etkilenen = await conn.ExecuteAsync(@"
-            UPDATE dbo.SALON_GIRIS SET cikis_zamani = SYSDATETIME()
+            UPDATE dbo.SALON_GIRIS SET cikis_zamani = dbo.fn_Simdi()
             WHERE giris_id = @Id AND cikis_zamani IS NULL AND (@UyeId IS NULL OR uye_id = @UyeId);",
             new { Id = girisId, UyeId = User.UyeMi() ? User.KullaniciId() : (int?)null });
         if (etkilenen == 0) throw ApiHatasi.Bulunamadi("Açık giriş kaydı bulunamadı.");

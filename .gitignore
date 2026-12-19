@@ -4,3 +4,5 @@
 **/dist/
 frontend/.env
 .DS_Store
+azure/.azure-deploy.env
+azure/.azure-deploy.env.silindi

@@ -109,16 +109,23 @@ var app = builder.Build();
 app.UseCors("Gelistirme");                    // CORS önce: hata yanıtları da CORS başlığı taşısın
 app.UseMiddleware<HataYonetimiMiddleware>();  // merkezi SQL / iş kuralı hata yönetimi
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
+// Swagger ders sunumunda API'yi göstermek için Azure'da da açık
+app.UseSwagger();
+app.UseSwaggerUI();
+
+// Azure kurulumunda derlenmiş React uygulaması wwwroot/ içine konur ve aynı adresten sunulur
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
-app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
+var arayuzVar = File.Exists(Path.Combine(app.Environment.WebRootPath ?? "wwwroot", "index.html"));
+if (arayuzVar)
+    // React Router sayfaları (/yonetim, /uye ...) yenilendiğinde index.html dönsün; /api/* hariç
+    app.MapFallbackToFile("{*yol:regex(^(?!api/).*$):nonfile}", "index.html");
+else
+    app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 
 app.Run();

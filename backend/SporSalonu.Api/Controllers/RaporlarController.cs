@@ -55,7 +55,7 @@ public class RaporlarController : ControllerBase
     public async Task<OzetDto> Ozet()
     {
         const string sql = @"
-            DECLARE @bugun DATE = CAST(GETDATE() AS DATE);
+            DECLARE @bugun DATE = CAST(dbo.fn_Simdi() AS DATE);
             DECLARE @ayBasi DATE = DATEFROMPARTS(YEAR(@bugun), MONTH(@bugun), 1);
             DECLARE @gecenAyBasi DATE = DATEADD(MONTH, -1, @ayBasi);
 

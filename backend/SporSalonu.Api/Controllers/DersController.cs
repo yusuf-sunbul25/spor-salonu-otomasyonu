@@ -142,7 +142,7 @@ public class DersController : ControllerBase
 
                 IF @mevcut = N'Iptal'
                     UPDATE dbo.DERS_KAYIT
-                    SET durum = N'Aktif', kayit_tarihi = SYSDATETIME()
+                    SET durum = N'Aktif', kayit_tarihi = dbo.fn_Simdi()
                     WHERE program_id = @ProgramId AND uye_id = @UyeId;
                 ELSE
                     INSERT INTO dbo.DERS_KAYIT (program_id, uye_id) VALUES (@ProgramId, @UyeId);

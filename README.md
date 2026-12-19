@@ -6,8 +6,11 @@ Tarayıcıda hiçbir sahte veri yoktur; tüm veri SQL Server'dan gelir. Tarayıc
 ```
 SporSalonu/
 ├── docker-compose.yml          SQL Server 2022 (+ tek seferlik db-init servisi)
+├── azure/
+│   └── azure-deploy.sh         Tek komutla Azure kurulumu (Azure SQL + App Service)
 ├── database/
-│   └── SporSalonuDB.sql        Tablolar, kısıtlar, index, trigger, view, SP, örnek veri, testler
+│   ├── SporSalonuDB.sql        Tablolar, kısıtlar, index, trigger, view, SP, örnek veri, testler
+│   └── SunumSorgulari.sql      Hocaya canlı gösterim: nesneler, kodlar, raporlar, trigger demoları
 ├── backend/SporSalonu.Api/     ASP.NET Core Web API
 │   ├── Program.cs              JWT, CORS, Swagger, middleware
 │   ├── appsettings.json        Connection string + JWT ayarları
@@ -78,6 +81,39 @@ npm run dev
 Uygulama `http://localhost:5173` adresinde açılır. API adresi `frontend/.env` dosyasındaki `VITE_API_URL` değişkeninden okunur.
 Sıfırdan kurulum: `npm create vite@latest frontend -- --template react`, ardından
 `npm i react-router-dom axios recharts lucide-react` ve `npm i -D tailwindcss @tailwindcss/vite`.
+
+## 4. Azure'a kurulum (kalıcı adres)
+
+Kurulan kaynaklar: **Azure SQL Database** (ücretsiz teklif, serverless) ve **App Service F1** (ücretsiz).
+React arayüzü API ile birlikte aynı App Service'ten yayınlanır: `https://sporsalonu-xxxxxx.azurewebsites.net`.
+
+```bash
+brew install azure-cli sqlcmd node
+```
+
+```bash
+az login
+```
+
+```bash
+./azure/azure-deploy.sh
+```
+
+- Script SQL sunucusunu ve veritabanını oluşturur, `SporSalonuDB.sql`'i **Azure SQL'in içine** yükler, API ile arayüzü derleyip yayınlar ve en sonda adresi yazar.
+- Oluşturulan isimler ve SQL şifresi `azure/.azure-deploy.env` dosyasına kaydedilir. Bu dosya git'e eklenmez.
+- Kodu değiştirdikten sonra aynı komutu tekrar çalıştırın; veriler korunur. Veriyi sıfırlamak için `--reset-db`, her şeyi silmek için `--sil` parametresini kullanın.
+- Bölge `westeurope` olarak ayarlı. "Azure for Students" bu bölgeye izin vermezse `LOCATION=northeurope ./azure/azure-deploy.sh` ile başka bir bölge deneyin.
+- Ücretsiz veritabanı teklifi abonelik başına birdir. Kullanılamazsa script Basic katmana (~5 USD/ay) geçmeden önce onay ister.
+- F1 planında uygulama boşta kalınca uyur; ilk açılış 20-30 saniye sürebilir.
+- Tüm tarih hesapları `dbo.fn_Simdi()` ile Türkiye saatine (UTC+03:00) göre yapılır. Azure SQL sunucu saati UTC olduğu için bu gereklidir.
+
+## 5. Sunumda SQL kodlarını gösterme
+
+Tüm tablolar, trigger'lar, view'lar ve prosedürler yorum satırlarıyla birlikte veritabanının içinde saklanır.
+
+- **Azure Portal:** SQL veritabanları → `SporSalonuDB` → **Query editor** → SQL kullanıcısıyla giriş (kullanıcı adı ve şifre `azure/.azure-deploy.env` dosyasında). Portal giriş yaptığınız IP adresini güvenlik duvarına eklemeyi önerirse kabul edin.
+- **SSMS / Azure Data Studio / VS Code mssql:** Sunucu `sporsalonu-sql-xxxxxx.database.windows.net`, aynı kullanıcı ve şifre. Programmability → Stored Procedures / Views / Tables → Triggers altında kodları açabilirsiniz.
+- `database/SunumSorgulari.sql` dosyasını açıp bölüm bölüm çalıştırın: nesne listesi, kısıtlar, trigger kodları, aylık gelir ve en dolu ders raporları ile trigger ve transaction demoları. Demolar `ROLLBACK` ile geri alınır, veri değişmez.
 
 ## Örnek hesaplar (şifre hepsinde `Sifre123!`)
 

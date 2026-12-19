@@ -1,7 +1,7 @@
 /* =====================================================================
    SPOR SALONU OTOMASYONU - MSSQL KURULUM SCRIPTI
    Veritabanı : SporSalonuDB
-   Uyumluluk  : SQL Server 2019/2022, Azure SQL Edge (T-SQL)
+   Uyumluluk  : SQL Server 2019/2022, Azure SQL Database, Azure SQL Edge (T-SQL)
    Normal form: 3NF
    ---------------------------------------------------------------------
    İçerik:
@@ -48,6 +48,21 @@ DROP TABLE IF EXISTS dbo.ANTRENOR;
 DROP TABLE IF EXISTS dbo.UYE;
 DROP TABLE IF EXISTS dbo.UYELIK_PAKETI;
 DROP TABLE IF EXISTS dbo.YONETICI;
+DROP FUNCTION IF EXISTS dbo.fn_Simdi;
+GO
+
+/* ---------------------------------------------------------------------
+   2.1 TÜRKİYE SAATİ FONKSİYONU
+   Sunucu saat dilimi ne olursa olsun (Azure SQL her zaman UTC'dir) tüm
+   "şimdi / bugün" hesapları Türkiye saatiyle (UTC+03:00) yapılır.
+   Tüm DEFAULT'lar, trigger'lar, view'lar ve prosedürler bu fonksiyonu kullanır.
+   --------------------------------------------------------------------- */
+CREATE FUNCTION dbo.fn_Simdi()
+RETURNS DATETIME2(0)
+AS
+BEGIN
+    RETURN CAST(SWITCHOFFSET(SYSDATETIMEOFFSET(), '+03:00') AS DATETIME2(0));
+END;
 GO
 
 /* ---------------------------------------------------------------------
@@ -78,7 +93,7 @@ CREATE TABLE dbo.UYE (
     email         NVARCHAR(120)     NOT NULL,
     dogum_tarihi  DATE              NULL,
     sifre_hash    VARCHAR(100)      NOT NULL,
-    kayit_tarihi  DATETIME2(0)      NOT NULL CONSTRAINT DF_UYE_kayit DEFAULT (SYSDATETIME()),
+    kayit_tarihi  DATETIME2(0)      NOT NULL CONSTRAINT DF_UYE_kayit DEFAULT (dbo.fn_Simdi()),
     durum         NVARCHAR(20)      NOT NULL CONSTRAINT DF_UYE_durum DEFAULT (N'Aktif'),
     CONSTRAINT PK_UYE        PRIMARY KEY (uye_id),
     CONSTRAINT UQ_UYE_tc     UNIQUE (tc_no),
@@ -115,7 +130,7 @@ CREATE TABLE dbo.ANTRENOR (
     telefon           VARCHAR(15)       NULL,
     email             NVARCHAR(120)     NOT NULL,
     sifre_hash        VARCHAR(100)      NOT NULL,
-    ise_giris_tarihi  DATE              NOT NULL CONSTRAINT DF_ANTRENOR_giris DEFAULT (CAST(GETDATE() AS DATE)),
+    ise_giris_tarihi  DATE              NOT NULL CONSTRAINT DF_ANTRENOR_giris DEFAULT (CAST(dbo.fn_Simdi() AS DATE)),
     aktif_mi          BIT               NOT NULL CONSTRAINT DF_ANTRENOR_aktif DEFAULT (1),
     CONSTRAINT PK_ANTRENOR       PRIMARY KEY (antrenor_id),
     CONSTRAINT UQ_ANTRENOR_email UNIQUE (email),
@@ -163,7 +178,7 @@ CREATE TABLE dbo.DERS_KAYIT (
     kayit_id      INT IDENTITY(1,1) NOT NULL,
     program_id    INT               NOT NULL,
     uye_id        INT               NOT NULL,
-    kayit_tarihi  DATETIME2(0)      NOT NULL CONSTRAINT DF_KAYIT_tarih DEFAULT (SYSDATETIME()),
+    kayit_tarihi  DATETIME2(0)      NOT NULL CONSTRAINT DF_KAYIT_tarih DEFAULT (dbo.fn_Simdi()),
     durum         NVARCHAR(10)      NOT NULL CONSTRAINT DF_KAYIT_durum DEFAULT (N'Aktif'),
     CONSTRAINT PK_DERS_KAYIT     PRIMARY KEY (kayit_id),
     CONSTRAINT FK_KAYIT_PROGRAM  FOREIGN KEY (program_id) REFERENCES dbo.DERS_PROGRAMI(program_id) ON DELETE CASCADE,
@@ -176,7 +191,7 @@ CREATE TABLE dbo.DERS_KAYIT (
 CREATE TABLE dbo.SALON_GIRIS (
     giris_id      INT IDENTITY(1,1) NOT NULL,
     uye_id        INT               NOT NULL,
-    giris_zamani  DATETIME2(0)      NOT NULL CONSTRAINT DF_GIRIS_zaman DEFAULT (SYSDATETIME()),
+    giris_zamani  DATETIME2(0)      NOT NULL CONSTRAINT DF_GIRIS_zaman DEFAULT (dbo.fn_Simdi()),
     cikis_zamani  DATETIME2(0)      NULL,
     turnike_no    TINYINT           NOT NULL CONSTRAINT DF_GIRIS_turnike DEFAULT (1),
     CONSTRAINT PK_SALON_GIRIS  PRIMARY KEY (giris_id),
@@ -193,7 +208,7 @@ CREATE TABLE dbo.ODEME (
     uye_id         INT               NOT NULL,
     uyelik_id      INT               NOT NULL,
     tutar          DECIMAL(10,2)     NOT NULL,
-    odeme_tarihi   DATETIME2(0)      NOT NULL CONSTRAINT DF_ODEME_tarih DEFAULT (SYSDATETIME()),
+    odeme_tarihi   DATETIME2(0)      NOT NULL CONSTRAINT DF_ODEME_tarih DEFAULT (dbo.fn_Simdi()),
     odeme_yontemi  NVARCHAR(20)      NOT NULL,
     durum          NVARCHAR(15)      NOT NULL CONSTRAINT DF_ODEME_durum DEFAULT (N'Tamamlandi'),
     CONSTRAINT PK_ODEME          PRIMARY KEY (odeme_id),
@@ -222,7 +237,7 @@ CREATE TABLE dbo.OLCUM_KAYDI (
     olcum_id      INT IDENTITY(1,1) NOT NULL,
     uye_id        INT               NOT NULL,
     antrenor_id   INT               NULL,
-    olcum_tarihi  DATE              NOT NULL CONSTRAINT DF_OLCUM_tarih DEFAULT (CAST(GETDATE() AS DATE)),
+    olcum_tarihi  DATE              NOT NULL CONSTRAINT DF_OLCUM_tarih DEFAULT (CAST(dbo.fn_Simdi() AS DATE)),
     kilo_kg       DECIMAL(5,2)      NOT NULL,
     boy_cm        DECIMAL(5,2)      NOT NULL,
     yag_orani     DECIMAL(4,2)      NULL,
@@ -259,7 +274,7 @@ GO
    --------------------------------------------------------------------- */
 
 /* 5.1 ÜYELİĞİ BİTMİŞ ÜYENİN SALONA GİRİŞİNİ ENGELLE
-   Kural: Girişin yapıldığı gün (giris_zamani'nın tarihi; canlı kullanımda GETDATE())
+   Kural: Girişin yapıldığı gün (giris_zamani'nın tarihi; canlı kullanımda dbo.fn_Simdi())
    üyenin aktif_mi = 1 ve baslangic_tarihi <= gün <= bitis_tarihi olan bir UYELIK
    kaydı olmalı ve üyenin durumu 'Aktif' olmalıdır. Aksi halde işlem geri alınır.
    Hata kodları (API bunları yakalar):
@@ -275,7 +290,7 @@ BEGIN
     SET NOCOUNT ON;
     IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
 
-    IF EXISTS (SELECT 1 FROM inserted WHERE giris_zamani > DATEADD(MINUTE, 5, SYSDATETIME()))
+    IF EXISTS (SELECT 1 FROM inserted WHERE giris_zamani > DATEADD(MINUTE, 5, dbo.fn_Simdi()))
     BEGIN
         ROLLBACK TRANSACTION;
         THROW 50003, N'Gelecek tarihli salon girişi kaydedilemez.', 1;
@@ -336,7 +351,7 @@ BEGIN
     SET NOCOUNT ON;
     IF NOT EXISTS (SELECT 1 FROM inserted WHERE durum = N'Aktif') RETURN;
 
-    DECLARE @bugun DATE = CAST(GETDATE() AS DATE);
+    DECLARE @bugun DATE = CAST(dbo.fn_Simdi() AS DATE);
 
     IF EXISTS (
         SELECT 1
@@ -470,7 +485,7 @@ SELECT  u.uye_id,
         g.bitis_tarihi,
         s.son_bitis_tarihi,
         CASE WHEN g.uyelik_id IS NULL THEN 0
-             ELSE DATEDIFF(DAY, CAST(GETDATE() AS DATE), s.son_bitis_tarihi) END AS kalan_gun,
+             ELSE DATEDIFF(DAY, CAST(dbo.fn_Simdi() AS DATE), s.son_bitis_tarihi) END AS kalan_gun,
         CAST(CASE WHEN g.uyelik_id IS NOT NULL AND u.durum = N'Aktif' THEN 1 ELSE 0 END AS BIT) AS uyelik_gecerli
 FROM dbo.UYE u
 OUTER APPLY (
@@ -478,15 +493,15 @@ OUTER APPLY (
     FROM dbo.UYELIK m
     JOIN dbo.UYELIK_PAKETI p ON p.paket_id = m.paket_id
     WHERE m.uye_id = u.uye_id AND m.aktif_mi = 1
-      AND m.baslangic_tarihi <= CAST(GETDATE() AS DATE)
-      AND m.bitis_tarihi     >= CAST(GETDATE() AS DATE)
+      AND m.baslangic_tarihi <= CAST(dbo.fn_Simdi() AS DATE)
+      AND m.bitis_tarihi     >= CAST(dbo.fn_Simdi() AS DATE)
     ORDER BY m.bitis_tarihi DESC
 ) g
 OUTER APPLY (
     SELECT MAX(m.bitis_tarihi) AS son_bitis_tarihi
     FROM dbo.UYELIK m
     WHERE m.uye_id = u.uye_id AND m.aktif_mi = 1
-      AND m.bitis_tarihi >= CAST(GETDATE() AS DATE)
+      AND m.bitis_tarihi >= CAST(dbo.fn_Simdi() AS DATE)
 ) s;
 GO
 
@@ -516,7 +531,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;   -- herhangi bir hatada transaction otomatik geri alınır
 
-    DECLARE @bugun DATE = CAST(GETDATE() AS DATE),
+    DECLARE @bugun DATE = CAST(dbo.fn_Simdi() AS DATE),
             @sure_gun INT, @ucret DECIMAL(10,2), @bitis DATE,
             @uyelik_id INT, @odeme_id INT;
 
@@ -554,7 +569,7 @@ BEGIN
             SET @uyelik_id = SCOPE_IDENTITY();
 
             INSERT INTO dbo.ODEME (uye_id, uyelik_id, tutar, odeme_tarihi, odeme_yontemi, durum)
-            VALUES (@uye_id, @uyelik_id, @ucret, SYSDATETIME(), @odeme_yontemi, N'Tamamlandi');
+            VALUES (@uye_id, @uyelik_id, @ucret, dbo.fn_Simdi(), @odeme_yontemi, N'Tamamlandi');
             SET @odeme_id = SCOPE_IDENTITY();
 
             -- Dondurulmuş üye yeni paket aldığında hesabı tekrar aktifleşir
@@ -616,7 +631,7 @@ BEGIN
     SET NOCOUNT ON;
     UPDATE dbo.UYELIK
     SET aktif_mi = 0
-    WHERE aktif_mi = 1 AND bitis_tarihi < CAST(GETDATE() AS DATE);
+    WHERE aktif_mi = 1 AND bitis_tarihi < CAST(dbo.fn_Simdi() AS DATE);
 
     SELECT @@ROWCOUNT AS kapatilan_uyelik_sayisi;
 END;
@@ -624,13 +639,13 @@ GO
 
 /* ---------------------------------------------------------------------
    8. ÖRNEK VERİLER
-   Tarihler bugüne göre (GETDATE) hesaplanır; script ne zaman çalışırsa
+   Tarihler bugüne göre (dbo.fn_Simdi) hesaplanır; script ne zaman çalışırsa
    çalışsın aktif / süresi dolmuş üyeler doğru kurulur.
    Tüm örnek kullanıcıların şifresi: Sifre123!
    --------------------------------------------------------------------- */
 DECLARE @h VARCHAR(100) = '$2a$10$mMKrNuq6TwChz/7Ruh3SQecgE4Y6GaIWoeD4/Eh/hJA4DLBbJhPUu';
-DECLARE @b DATE = CAST(GETDATE() AS DATE);
-DECLARE @simdi DATETIME2(0) = SYSDATETIME();
+DECLARE @b DATE = CAST(dbo.fn_Simdi() AS DATE);
+DECLARE @simdi DATETIME2(0) = dbo.fn_Simdi();
 
 -- 8.1 Yönetici
 INSERT INTO dbo.YONETICI (ad, soyad, email, sifre_hash) VALUES
@@ -946,7 +961,7 @@ SELECT * FROM dbo.vw_SuresiYaklasanUyelikler ORDER BY kalan_gun;
 SELECT g.giris_id, u.ad + N' ' + u.soyad AS uye, g.giris_zamani, g.cikis_zamani, g.turnike_no
 FROM dbo.SALON_GIRIS g
 JOIN dbo.UYE u ON u.uye_id = g.uye_id
-WHERE CAST(g.giris_zamani AS DATE) = CAST(GETDATE() AS DATE)
+WHERE CAST(g.giris_zamani AS DATE) = CAST(dbo.fn_Simdi() AS DATE)
 ORDER BY g.giris_zamani DESC;
 
 -- RAPOR 6: Antrenör bazında ders yükü ve toplam kayıtlı üye
