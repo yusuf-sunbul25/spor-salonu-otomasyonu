@@ -128,7 +128,7 @@ export default function AdminDashboard() {
                     </span>
                   </div>
                   <ProgressBar value={p.gelirPayi} />
-                  <p className="mt-1 text-xs text-muted">{p.odemeAdedi} satış</p>
+                  <p className="mt-1 text-xs text-muted">{p.odemeAdedi} satış × {para(p.toplamTutar / p.odemeAdedi)} = bu ayki toplam gelir</p>
                 </li>
               ))}
             </ul>
