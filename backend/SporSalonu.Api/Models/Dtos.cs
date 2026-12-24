@@ -43,7 +43,7 @@ public class UyeKayitIstegi
     public DateTime? DogumTarihi { get; set; }
 
     [Required(ErrorMessage = "Şifre zorunludur.")]
-    [MinLength(6, ErrorMessage = "Şifre en az 6 karakter olmalıdır.")]
+    [MinLength(10, ErrorMessage = "Şifre en az 10 karakter olmalıdır.")]
     public string Sifre { get; set; } = "";
 }
 
@@ -96,7 +96,7 @@ public class AntrenorIstegi
     [Required, EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz."), StringLength(120)]
     public string Email { get; set; } = "";
 
-    [Required, MinLength(6, ErrorMessage = "Şifre en az 6 karakter olmalıdır.")]
+    [Required, MinLength(10, ErrorMessage = "Şifre en az 10 karakter olmalıdır.")]
     public string Sifre { get; set; } = "";
 }
 

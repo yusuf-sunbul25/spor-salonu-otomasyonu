@@ -4,6 +4,8 @@ import { antrenorApi } from '../../api/endpoints'
 import { hataMesaji } from '../../api/client'
 import { Async, Badge, Button, Card, CardHeader, Field, PageHeader, useApi } from '../../components/ui'
 import { useToast } from '../../context/ToastContext'
+import SifreKurallari from '../../components/SifreKurallari'
+import { sifreGecerli } from '../../utils/sifrePolitikasi'
 import { tarih } from '../../utils/format'
 
 const BOS = { ad: '', soyad: '', uzmanlikAlani: '', telefon: '', email: '', sifre: '' }
@@ -65,7 +67,7 @@ export default function AntrenorYonetimi() {
         </div>
 
         <Card className="h-fit">
-          <CardHeader icon={UserPlus} title="Antrenör Ekle" subtitle="Şifre BCrypt ile hash'lenerek saklanır" />
+          <CardHeader icon={UserPlus} title="Antrenör Ekle" subtitle="Şifre BCrypt (cost 12) ile hash'lenerek saklanır" />
           <form onSubmit={gonder} className="space-y-3.5">
             <div className="grid grid-cols-2 gap-3">
               <Field label="Ad"><input className="input" required value={form.ad} onChange={set('ad')} /></Field>
@@ -74,8 +76,9 @@ export default function AntrenorYonetimi() {
             <Field label="Uzmanlık Alanı"><input className="input" value={form.uzmanlikAlani} onChange={set('uzmanlikAlani')} placeholder="örn. Pilates" /></Field>
             <Field label="Telefon"><input className="input" value={form.telefon} onChange={set('telefon')} /></Field>
             <Field label="E-posta"><input className="input" type="email" required value={form.email} onChange={set('email')} /></Field>
-            <Field label="Şifre"><input className="input" required minLength={6} value={form.sifre} onChange={set('sifre')} /></Field>
-            <Button type="submit" loading={yukleniyor} className="w-full"><Dumbbell className="size-4" /> Kaydet</Button>
+            <Field label="Şifre"><input className="input" required minLength={10} value={form.sifre} onChange={set('sifre')} /></Field>
+            <SifreKurallari sifre={form.sifre} baglam={form} />
+            <Button type="submit" loading={yukleniyor} disabled={!sifreGecerli(form.sifre, form)} className="w-full"><Dumbbell className="size-4" /> Kaydet</Button>
           </form>
         </Card>
       </div>

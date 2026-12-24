@@ -77,3 +77,28 @@ BEGIN TRANSACTION;
     SELECT TOP (1) giris_id, uye_id, giris_zamani FROM dbo.SALON_GIRIS ORDER BY giris_id DESC;
 ROLLBACK TRANSACTION;
 SELECT COUNT(*) AS uyelik_rollback_sonrasi FROM dbo.UYELIK;
+
+/* ---------------------------------------------------------------------
+   9) PAROLA SAKLAMA — düz metin yok, yalnızca BCrypt hash
+   Parola uygulamada kurallardan geçer (ad, soyad, TC'den art arda 3 hane,
+   doğum yılı, telefon, ardışık dizi, yaygın kelime içeremez), BCrypt cost 12
+   ile tuzlanıp hash'lenir. Veritabanı da CHECK kısıtıyla düz metni reddeder.
+   --------------------------------------------------------------------- */
+-- 9a) Saklanan değerler: hepsi $2a$12$... ile başlayan 60 karakterlik hash
+SELECT TOP (5) uye_id, ad, soyad, sifre_hash, LEN(sifre_hash) AS uzunluk FROM dbo.UYE ORDER BY uye_id;
+
+-- 9b) Parola hash kısıtları
+SELECT OBJECT_NAME(parent_object_id) AS tablo, name AS kisit, definition
+FROM sys.check_constraints
+WHERE name LIKE N'CK_%sifre_hash'
+ORDER BY tablo;
+
+-- 9c) CANLI DEMO — düz metin parola kaydetme denemesi reddedilir
+BEGIN TRY
+    INSERT INTO dbo.UYE (ad, soyad, tc_no, email, sifre_hash)
+    VALUES (N'Deneme', N'Kullanıcı', '19999999990', N'deneme@ornek.com', 'Kuvvet#Hedef47');
+    PRINT N'Beklenmedik: düz metin parola kabul edildi!';
+END TRY
+BEGIN CATCH
+    SELECT ERROR_NUMBER() AS hata_no, ERROR_MESSAGE() AS hata_mesaji;
+END CATCH;

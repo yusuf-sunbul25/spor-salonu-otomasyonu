@@ -37,7 +37,7 @@ docker compose up -d mssql
 docker compose --profile init run --rm db-init
 ```
 
-İkinci komut `SporSalonuDB.sql`'i çalıştırır. Çıktıda `TEST 1 OK … TEST 8 OK` satırlarını görmelisiniz.
+İkinci komut `SporSalonuDB.sql`'i çalıştırır. Çıktıda `TEST 1 OK … TEST 9 OK` satırlarını görmelisiniz.
 Script'i Azure Data Studio veya VS Code'daki **SQL Server (mssql)** eklentisiyle de çalıştırabilirsiniz
 (Sunucu: `localhost,1433`, kullanıcı: `sa`, şifre: `Spor.Salonu2026!`, "Trust server certificate" açık).
 
@@ -115,17 +115,47 @@ Tüm tablolar, trigger'lar, view'lar ve prosedürler yorum satırlarıyla birlik
 - **SSMS / Azure Data Studio / VS Code mssql:** Sunucu `sporsalonu-sql-xxxxxx.database.windows.net`, aynı kullanıcı ve şifre. Programmability → Stored Procedures / Views / Tables → Triggers altında kodları açabilirsiniz.
 - `database/SunumSorgulari.sql` dosyasını açıp bölüm bölüm çalıştırın: nesne listesi, kısıtlar, trigger kodları, aylık gelir ve en dolu ders raporları ile trigger ve transaction demoları. Demolar `ROLLBACK` ile geri alınır, veri değişmez.
 
-## Örnek hesaplar (şifre hepsinde `Sifre123!`)
+## Örnek hesaplar (şifre hepsinde `Kuvvet#Hedef47`)
 
 | Rol | E-posta | Not |
 |---|---|---|
-| Yönetici | admin@sporsalonu.com | Dashboard, turnike, tüm yönetim |
+| Yönetici | admin@sporsalonu.com | Bedirhan PESCİ — dashboard, turnike, tüm yönetim |
 | Antrenör | ece.karaca@sporsalonu.com | 5 seans, yoklama listesi |
 | Üye | ayse.demir@ornek.com | Aktif 3 aylık üyelik |
 | Üye | can.aydin@ornek.com | Süresi 7 gün içinde doluyor |
 | Üye | gizem.erdogan@ornek.com | **Süresi dolmuş**: turnike ve ders kaydı engellenir |
 
 Turnikede denemek için: `22334455667` (Oğuz, süresi dolmuş → kırmızı), `14` (Merve, dondurulmuş → kırmızı), `9` (Can, aktif → yeşil).
+
+## Üyelik paketleri
+
+| Paket | Süre | Ücret |
+|---|---|---|
+| Öğrenci Aylık | 30 gün | 2.500 ₺ |
+| Aylık Standart | 30 gün | 3.000 ₺ |
+| 3 Aylık | 90 gün | 5.000 ₺ |
+| 6 Aylık | 180 gün | 9.000 ₺ |
+| Yıllık | 365 gün | 10.000 ₺ |
+| Premium Yıllık | 365 gün | 15.000 ₺ |
+
+## Parola güvenliği
+
+**Saklama:** Parolalar hiçbir zaman düz metin saklanmaz. BCrypt ile, her kullanıcıya özel rastgele tuz (salt) eklenerek ve
+cost 12 (2¹² tur) ile tek yönlü hash'lenir. Daha eski düşük maliyetli bir hash ile giriş yapan kullanıcının hash'i otomatik olarak
+cost 12'ye yenilenir. Veritabanında `CK_UYE_sifre_hash`, `CK_ANTRENOR_sifre_hash` ve `CK_YONETICI_sifre_hash` kısıtları
+yalnızca 60 karakterlik BCrypt formatını kabul eder (TEST 9). Bu yüzden uygulama hatalı yazılsa bile düz metin parola kaydedilemez.
+
+**Politika** (`Services/SifrePolitikasi.cs`, arayüzde `utils/sifrePolitikasi.js` ile anlık kontrol listesi):
+
+- En az 10, en fazla 64 karakter; büyük harf, küçük harf, rakam ve özel karakter içermeli, boşluk içermemeli
+- Ad, soyad ve e-posta kullanıcı adını içeremez. Türkçe karakterler (`Ayşe` → `ayse`) ve leet yazım (`4y5e`) da yakalanır
+- TC kimlik numarasından art arda 3 veya daha fazla hane içeremez
+- Doğum yılını (`1998`), gün-ayını (`1407`, `0714`) veya `140798` gibi tarih kalıplarını içeremez
+- Telefon numarasından art arda 4 hane içeremez
+- Ardışık dizi (`1234`, `abcd`, `qwer`) ve aynı karakterin 3 kez tekrarı (`aaa`, `111`) yasak
+- Yaygın kelimeler (`şifre`, `parola`, `123456`, `spor`, `salon`, takım ve şehir adları...) yasak
+
+Kurallara uymayan şifrede API `400` döner ve ihlal edilen kuralları `detay.kurallar` listesinde verir.
 
 ## Ders kriterleri nerede karşılanıyor?
 
@@ -136,6 +166,7 @@ Turnikede denemek için: `22334455667` (Oğuz, süresi dolmuş → kırmızı), 
 | Aylık gelir | `vw_AylikGelir` + `sp_AylikGelirRaporu` (özet + paket dağılımı) |
 | En dolu ders | `vw_EnDoluDersler` (seans), `vw_DersBazliDoluluk` (ders) |
 | Atomik üyelik satışı | `sp_UyelikSatinAl` (UYELIK + ODEME tek transaction) |
+| Güvenli parola saklama | BCrypt cost 12 + `CK_*_sifre_hash` CHECK kısıtları + parola politikası |
 | 3NF | Her tablo tek varlık. `ODEME.uye_id` bileşik FK `(uyelik_id, uye_id)` ile UYELIK'e bağlıdır, tutarsızlık oluşamaz. VKİ kalıcı olmayan hesaplanmış sütundur |
 
 SQL hata kodlarının HTTP karşılığı `HataYonetimiMiddleware` içinde tanımlıdır: 50001/50002 → 403, 50010/50011 → 400,

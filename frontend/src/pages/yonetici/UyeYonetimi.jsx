@@ -4,6 +4,8 @@ import { authApi, paketApi, uyeApi } from '../../api/endpoints'
 import { hataMesaji } from '../../api/client'
 import { Async, Badge, Button, Card, Field, Modal, PageHeader, useApi } from '../../components/ui'
 import { useToast } from '../../context/ToastContext'
+import SifreKurallari from '../../components/SifreKurallari'
+import { sifreGecerli } from '../../utils/sifrePolitikasi'
 import { para, tarih, uyeDurumEtiketi, yontemEtiketi } from '../../utils/format'
 
 export default function UyeYonetimi() {
@@ -160,8 +162,9 @@ function YeniUyeModal({ open, onClose, onKaydedildi }) {
           <Field label="Doğum Tarihi"><input className="input" type="date" value={form.dogumTarihi} onChange={set('dogumTarihi')} /></Field>
         </div>
         <Field label="E-posta"><input className="input" type="email" required value={form.email} onChange={set('email')} /></Field>
-        <Field label="Geçici Şifre"><input className="input" required minLength={6} value={form.sifre} onChange={set('sifre')} /></Field>
-        <Button type="submit" loading={yukleniyor} className="w-full">Üyeyi Kaydet</Button>
+        <Field label="Geçici Şifre"><input className="input" required minLength={10} value={form.sifre} onChange={set('sifre')} /></Field>
+        <SifreKurallari sifre={form.sifre} baglam={form} />
+        <Button type="submit" loading={yukleniyor} disabled={!sifreGecerli(form.sifre, form)} className="w-full">Üyeyi Kaydet</Button>
       </form>
     </Modal>
   )

@@ -5,6 +5,8 @@ import { anaSayfa, useAuth } from '../context/AuthContext'
 import { hataMesaji } from '../api/client'
 import { Button, Field } from '../components/ui'
 import Logo from '../components/Logo'
+import SifreKurallari from '../components/SifreKurallari'
+import { sifreGecerli } from '../utils/sifrePolitikasi'
 
 const ROLLER = [
   { id: 'Uye', label: 'Üye', icon: User },
@@ -12,7 +14,8 @@ const ROLLER = [
   { id: 'Yonetici', label: 'Yönetici', icon: ShieldCheck },
 ]
 
-// Kurulum scriptindeki (SporSalonuDB.sql) örnek hesaplar — hepsinin şifresi: Sifre123!
+// Kurulum scriptindeki (SporSalonuDB.sql) örnek hesaplar — hepsinin şifresi: Kuvvet#Hedef47
+const ORNEK_SIFRE = 'Kuvvet#Hedef47'
 const ORNEK_HESAPLAR = {
   Uye: 'ayse.demir@ornek.com',
   Antrenor: 'ece.karaca@sporsalonu.com',
@@ -176,7 +179,7 @@ function GirisFormu() {
         type="button"
         onClick={() => {
           setEmail(ORNEK_HESAPLAR[rol])
-          setSifre('Sifre123!')
+          setSifre(ORNEK_SIFRE)
         }}
         className="w-full rounded-xl border border-dashed border-white/10 px-3 py-2.5 text-xs text-muted transition hover:border-lime/40 hover:text-lime"
       >
@@ -226,11 +229,12 @@ function KayitFormu() {
         <Field label="Doğum Tarihi"><input className="input" type="date" value={form.dogumTarihi} onChange={set('dogumTarihi')} /></Field>
       </div>
       <Field label="E-posta"><input className="input" type="email" required value={form.email} onChange={set('email')} /></Field>
-      <Field label="Şifre"><input className="input" type="password" required minLength={6} value={form.sifre} onChange={set('sifre')} autoComplete="new-password" /></Field>
+      <Field label="Şifre"><input className="input" type="password" required minLength={10} value={form.sifre} onChange={set('sifre')} autoComplete="new-password" /></Field>
+      <SifreKurallari sifre={form.sifre} baglam={form} />
 
       {hata && <p className="animate-shake rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-sm text-danger">{hata}</p>}
 
-      <Button type="submit" loading={yukleniyor} className="w-full py-3">
+      <Button type="submit" loading={yukleniyor} disabled={!sifreGecerli(form.sifre, form)} className="w-full py-3">
         Kaydı Tamamla <ArrowRight className="size-4" />
       </Button>
     </form>

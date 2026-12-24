@@ -245,7 +245,7 @@ cat <<EOF
 $(yesil "✔ Kurulum tamamlandı")
   Uygulama : $ADRES
   Swagger  : $ADRES/swagger
-  Örnek giriş: admin@sporsalonu.com / Sifre123!   (Yönetici)
+  Örnek giriş: admin@sporsalonu.com / Kuvvet#Hedef47   (Yönetici)
 
   SQL sunucusu : $SQL_SUNUCU.database.windows.net
   Veritabanı   : $SQL_DB   Kullanıcı: $SQL_KULLANICI

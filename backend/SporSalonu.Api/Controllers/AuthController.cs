@@ -41,7 +41,7 @@ public class AuthController : ControllerBase
         var kayit = await conn.QuerySingleOrDefaultAsync<KimlikSatiri>(sql, new { Email = istek.Email.Trim() });
 
         // Kullanıcı yoksa da hash doğrulama yapılarak zamanlama farkı azaltılır
-        var hash = kayit?.SifreHash ?? "$2a$10$0000000000000000000000000000000000000000000000000000";
+        var hash = kayit?.SifreHash ?? SahteHash;
         var sifreDogru = SifreDogrula(istek.Sifre, hash);
 
         if (kayit is null || !sifreDogru)
@@ -49,14 +49,32 @@ public class AuthController : ControllerBase
         if (!kayit.Aktif)
             throw new ApiHatasi(403, "Hesabınız pasif durumda. Lütfen resepsiyonla iletişime geçin.");
 
+        // Eski düşük maliyetli (ör. cost 10) hash'ler başarılı girişte cost 12 ile yenilenir
+        if (SifrePolitikasi.YenidenHashGerekli(kayit.SifreHash))
+        {
+            var guncelle = istek.Rol switch
+            {
+                Roller.Uye => "UPDATE dbo.UYE SET sifre_hash = @Hash WHERE uye_id = @Id",
+                Roller.Antrenor => "UPDATE dbo.ANTRENOR SET sifre_hash = @Hash WHERE antrenor_id = @Id",
+                _ => "UPDATE dbo.YONETICI SET sifre_hash = @Hash WHERE yonetici_id = @Id"
+            };
+            await conn.ExecuteAsync(guncelle, new { Hash = SifrePolitikasi.Hashle(istek.Sifre), kayit.Id });
+        }
+
         return _token.TokenUret(new KullaniciBilgisi(kayit.Id, kayit.Ad, kayit.Soyad, kayit.Email, istek.Rol));
     }
 
-    /// <summary>Yeni üye kaydı. Şifre BCrypt ile hash'lenip saklanır. Kayıt sonrası otomatik giriş token'ı döner.</summary>
+    /// <summary>
+    /// Yeni üye kaydı. Şifre önce parola politikasından geçer (ad, TC, doğum yılı vb. içeremez),
+    /// ardından BCrypt (cost 12, tuzlu) ile hash'lenip saklanır. Kayıt sonrası otomatik giriş token'ı döner.
+    /// </summary>
     [HttpPost("register-uye")]
     [AllowAnonymous]
     public async Task<ActionResult<GirisYaniti>> RegisterUye(UyeKayitIstegi istek)
     {
+        SifrePolitikasi.DogrulaVeyaHataFirlat(istek.Sifre,
+            new SifreBaglami(istek.Ad, istek.Soyad, istek.Email, istek.TcNo, istek.DogumTarihi, istek.Telefon));
+
         const string sql = @"
             INSERT INTO dbo.UYE (ad, soyad, tc_no, telefon, email, dogum_tarihi, sifre_hash)
             OUTPUT INSERTED.uye_id
@@ -72,7 +90,7 @@ public class AuthController : ControllerBase
             Telefon = string.IsNullOrWhiteSpace(istek.Telefon) ? null : istek.Telefon.Trim(),
             Email = istek.Email.Trim().ToLowerInvariant(),
             DogumTarihi = istek.DogumTarihi?.Date,
-            SifreHash = BCrypt.Net.BCrypt.HashPassword(istek.Sifre, workFactor: 10)
+            SifreHash = SifrePolitikasi.Hashle(istek.Sifre)
         });
 
         var yanit = _token.TokenUret(new KullaniciBilgisi(uyeId, istek.Ad.Trim(), istek.Soyad.Trim(),
@@ -89,6 +107,9 @@ public class AuthController : ControllerBase
         rol = User.Rol(),
         adSoyad = User.Identity?.Name
     });
+
+    // Kullanıcı bulunamadığında da aynı maliyette doğrulama yapılsın diye geçerli formatta sahte hash
+    private static readonly string SahteHash = SifrePolitikasi.Hashle(Guid.NewGuid().ToString());
 
     private static bool SifreDogrula(string sifre, string hash)
     {

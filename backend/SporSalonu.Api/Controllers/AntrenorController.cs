@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using SporSalonu.Api.Data;
 using SporSalonu.Api.Infrastructure;
 using SporSalonu.Api.Models;
+using SporSalonu.Api.Services;
 
 namespace SporSalonu.Api.Controllers;
 
@@ -31,6 +32,9 @@ public class AntrenorController : ControllerBase
     [Authorize(Roles = Roller.Yonetici)]
     public async Task<ActionResult<AntrenorDto>> Ekle(AntrenorIstegi istek)
     {
+        SifrePolitikasi.DogrulaVeyaHataFirlat(istek.Sifre,
+            new SifreBaglami(istek.Ad, istek.Soyad, istek.Email, Telefon: istek.Telefon));
+
         const string sql = @"
             INSERT INTO dbo.ANTRENOR (ad, soyad, uzmanlik_alani, telefon, email, sifre_hash)
             OUTPUT INSERTED.antrenor_id, INSERTED.ad, INSERTED.soyad, INSERTED.uzmanlik_alani, INSERTED.telefon,
@@ -41,7 +45,7 @@ public class AntrenorController : ControllerBase
         {
             Ad = istek.Ad.Trim(), Soyad = istek.Soyad.Trim(), istek.UzmanlikAlani, istek.Telefon,
             Email = istek.Email.Trim().ToLowerInvariant(),
-            SifreHash = BCrypt.Net.BCrypt.HashPassword(istek.Sifre, workFactor: 10)
+            SifreHash = SifrePolitikasi.Hashle(istek.Sifre)
         });
         return Ok(antrenor);
     }

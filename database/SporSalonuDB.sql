@@ -14,7 +14,7 @@
      7. Stored Procedure'ler (sp_UyelikSatinAl, sp_AylikGelirRaporu ...)
      8. Örnek veriler
      9. Test sorguları
-   Örnek kullanıcıların şifresi: Sifre123!   (BCrypt hash'li saklanır)
+   Örnek kullanıcıların şifresi: Kuvvet#Hedef47   (BCrypt, cost 12, tuzlu hash)
    ===================================================================== */
 
 /* ---------------------------------------------------------------------
@@ -101,7 +101,9 @@ CREATE TABLE dbo.UYE (
     CONSTRAINT CK_UYE_tc     CHECK (LEN(tc_no) = 11 AND tc_no NOT LIKE '%[^0-9]%' AND LEFT(tc_no,1) <> '0'),
     CONSTRAINT CK_UYE_email  CHECK (email LIKE N'%_@_%._%'),
     CONSTRAINT CK_UYE_dogum  CHECK (dogum_tarihi IS NULL OR dogum_tarihi > '1900-01-01'),
-    CONSTRAINT CK_UYE_durum  CHECK (durum IN (N'Aktif', N'Pasif', N'Dondurulmus'))
+    CONSTRAINT CK_UYE_durum  CHECK (durum IN (N'Aktif', N'Pasif', N'Dondurulmus')),
+    -- Parola ASLA düz metin saklanmaz: yalnızca 60 karakterlik BCrypt hash formatı kabul edilir
+    CONSTRAINT CK_UYE_sifre_hash CHECK (sifre_hash LIKE '$2[aby]$[1-3][0-9]$%' AND LEN(sifre_hash) = 60)
 );
 
 -- 3.3 Üyelikler (üye + paket + geçerlilik aralığı)
@@ -134,7 +136,8 @@ CREATE TABLE dbo.ANTRENOR (
     aktif_mi          BIT               NOT NULL CONSTRAINT DF_ANTRENOR_aktif DEFAULT (1),
     CONSTRAINT PK_ANTRENOR       PRIMARY KEY (antrenor_id),
     CONSTRAINT UQ_ANTRENOR_email UNIQUE (email),
-    CONSTRAINT CK_ANTRENOR_email CHECK (email LIKE N'%_@_%._%')
+    CONSTRAINT CK_ANTRENOR_email CHECK (email LIKE N'%_@_%._%'),
+    CONSTRAINT CK_ANTRENOR_sifre_hash CHECK (sifre_hash LIKE '$2[aby]$[1-3][0-9]$%' AND LEN(sifre_hash) = 60)
 );
 
 -- 3.5 Dersler (ders tanımı; zaman bilgisi DERS_PROGRAMI'ndadır)
@@ -228,7 +231,8 @@ CREATE TABLE dbo.YONETICI (
     sifre_hash     VARCHAR(100)      NOT NULL,
     aktif_mi       BIT               NOT NULL CONSTRAINT DF_YONETICI_aktif DEFAULT (1),
     CONSTRAINT PK_YONETICI       PRIMARY KEY (yonetici_id),
-    CONSTRAINT UQ_YONETICI_email UNIQUE (email)
+    CONSTRAINT UQ_YONETICI_email UNIQUE (email),
+    CONSTRAINT CK_YONETICI_sifre_hash CHECK (sifre_hash LIKE '$2[aby]$[1-3][0-9]$%' AND LEN(sifre_hash) = 60)
 );
 
 -- 3.11 Vücut ölçüm / gelişim takibi
@@ -641,25 +645,26 @@ GO
    8. ÖRNEK VERİLER
    Tarihler bugüne göre (dbo.fn_Simdi) hesaplanır; script ne zaman çalışırsa
    çalışsın aktif / süresi dolmuş üyeler doğru kurulur.
-   Tüm örnek kullanıcıların şifresi: Sifre123!
+   Tüm örnek kullanıcıların şifresi: Kuvvet#Hedef47
+   (Parola politikasına uygundur; BCrypt cost 12 ile hash'lenmiş hali saklanır.)
    --------------------------------------------------------------------- */
-DECLARE @h VARCHAR(100) = '$2a$10$mMKrNuq6TwChz/7Ruh3SQecgE4Y6GaIWoeD4/Eh/hJA4DLBbJhPUu';
+DECLARE @h VARCHAR(100) = '$2a$12$QW8XBCYQURfhS3O633N.eeqT13Gm/KZaMv6EnIVc.pSpu9ciNMPnm';
 DECLARE @b DATE = CAST(dbo.fn_Simdi() AS DATE);
 DECLARE @simdi DATETIME2(0) = dbo.fn_Simdi();
 
 -- 8.1 Yönetici
 INSERT INTO dbo.YONETICI (ad, soyad, email, sifre_hash) VALUES
- (N'Selin', N'Aksoy', N'admin@sporsalonu.com', @h),
+ (N'Bedirhan', N'PESCİ', N'admin@sporsalonu.com', @h),
  (N'Kerem', N'Doğan', N'resepsiyon@sporsalonu.com', @h);
 
 -- 8.2 Paketler
 INSERT INTO dbo.UYELIK_PAKETI (paket_adi, sure_gun, ucret, aciklama, aktif_mi) VALUES
- (N'Günlük Giriş',    1,   250.00, N'Tek günlük salon kullanımı', 1),
- (N'Aylık Standart',  30,  1500.00, N'Fitness alanı + grup dersleri', 1),
- (N'3 Aylık',         90,  4000.00, N'%11 indirimli çeyrek dönem paketi', 1),
- (N'6 Aylık',         180, 7200.00, N'Altı aylık paket + 1 ücretsiz ölçüm', 1),
- (N'Yıllık Premium',  365, 12500.00, N'Sınırsız giriş, tüm dersler, aylık ölçüm', 1),
- (N'Öğrenci Aylık',   30,  1000.00, N'Öğrenci belgesi ile geçerli', 1);
+ (N'Öğrenci Aylık',   30,   2500.00, N'Öğrenci belgesi ile geçerli aylık paket', 1),
+ (N'Aylık Standart',  30,   3000.00, N'Fitness alanı + grup dersleri', 1),
+ (N'3 Aylık',         90,   5000.00, N'Üç aylık dönem paketi', 1),
+ (N'6 Aylık',         180,  9000.00, N'Altı aylık paket + 1 ücretsiz ölçüm', 1),
+ (N'Yıllık',          365, 10000.00, N'Bir yıl boyunca sınırsız salon girişi', 1),
+ (N'Premium Yıllık',  365, 15000.00, N'Sınırsız giriş, tüm dersler, aylık ölçüm', 1);
 
 -- 8.3 Üyeler (15 kişi)
 INSERT INTO dbo.UYE (ad, soyad, tc_no, telefon, email, dogum_tarihi, sifre_hash, kayit_tarihi, durum) VALUES
@@ -675,7 +680,7 @@ INSERT INTO dbo.UYE (ad, soyad, tc_no, telefon, email, dogum_tarihi, sifre_hash,
  (N'Deniz',   N'Kurt',     '11223344556', '05312345678', N'deniz.kurt@ornek.com',    '2000-07-19', @h, DATEADD(DAY,-170,@simdi), N'Aktif'),
  (N'Oğuz',    N'Polat',    '22334455667', '05323456789', N'oguz.polat@ornek.com',    '1991-10-10', @h, DATEADD(DAY,-90, @simdi), N'Aktif'),   -- süresi dolmuş
  (N'Gizem',   N'Erdoğan',  '33445566778', '05334567890', N'gizem.erdogan@ornek.com', '1996-05-03', @h, DATEADD(DAY,-130,@simdi), N'Aktif'),   -- süresi dolmuş
- (N'Kaan',    N'Güneş',    '44556677889', '05345678901', N'kaan.gunes@ornek.com',    '2001-01-21', @h, DATEADD(DAY,-10, @simdi), N'Aktif'),   -- günlük paketi bitmiş
+ (N'Kaan',    N'Güneş',    '44556677889', '05345678901', N'kaan.gunes@ornek.com',    '2001-01-21', @h, DATEADD(DAY,-40, @simdi), N'Aktif'),   -- öğrenci paketi bitmiş
  (N'Merve',   N'Yıldız',   '55667788990', '05356789012', N'merve.yildiz@ornek.com',  '1994-08-08', @h, DATEADD(DAY,-10, @simdi), N'Dondurulmus'), -- dondurulmuş
  (N'Tolga',   N'Aksoy',    '66778899001', '05367890123', N'tolga.aksoy@ornek.com',   '1998-04-04', @h, DATEADD(DAY,-1,  @simdi), N'Aktif');   -- hiç paket almamış
 
@@ -721,37 +726,37 @@ INSERT INTO dbo.UYELIK (uye_id, paket_id, baslangic_tarihi, bitis_tarihi, aktif_
  ( 3, 2, DATEADD(DAY,-20, @b), DATEADD(DAY, 10, @b), 1),  -- 4  Mehmet aylık (aktif)
  ( 4, 4, DATEADD(DAY,-100,@b), DATEADD(DAY, 80, @b), 1),  -- 5  Zeynep 6 aylık (aktif)
  ( 5, 2, DATEADD(DAY,-27, @b), DATEADD(DAY, 3,  @b), 1),  -- 6  Emre   aylık (3 gün kaldı)
- ( 6, 6, DATEADD(DAY,-5,  @b), DATEADD(DAY, 25, @b), 1),  -- 7  Elif   öğrenci (aktif)
+ ( 6, 1, DATEADD(DAY,-5,  @b), DATEADD(DAY, 25, @b), 1),  -- 7  Elif   öğrenci aylık (aktif)
  ( 7, 3, DATEADD(DAY,-150,@b), DATEADD(DAY,-60, @b), 1),  -- 8  Burak  eski 3 aylık
  ( 7, 3, DATEADD(DAY,-59, @b), DATEADD(DAY, 31, @b), 1),  -- 9  Burak  yenileme (aktif)
- ( 8, 5, DATEADD(DAY,-300,@b), DATEADD(DAY, 65, @b), 1),  -- 10 Selin  yıllık (aktif)
+ ( 8, 6, DATEADD(DAY,-300,@b), DATEADD(DAY, 65, @b), 1),  -- 10 Selin  premium yıllık (aktif)
  ( 9, 2, DATEADD(DAY,-55, @b), DATEADD(DAY,-25, @b), 1),  -- 11 Can    eski aylık
  ( 9, 2, DATEADD(DAY,-24, @b), DATEADD(DAY, 6,  @b), 1),  -- 12 Can    yenileme (6 gün kaldı)
  (10, 4, DATEADD(DAY,-170,@b), DATEADD(DAY, 10, @b), 1),  -- 13 Deniz  6 aylık (aktif)
  (11, 2, DATEADD(DAY,-90, @b), DATEADD(DAY,-60, @b), 1),  -- 14 Oğuz   SÜRESİ DOLMUŞ
  (12, 3, DATEADD(DAY,-130,@b), DATEADD(DAY,-40, @b), 1),  -- 15 Gizem  SÜRESİ DOLMUŞ
- (13, 1, DATEADD(DAY,-10, @b), DATEADD(DAY,-9,  @b), 1),  -- 16 Kaan   günlük, SÜRESİ DOLMUŞ
+ (13, 1, DATEADD(DAY,-40, @b), DATEADD(DAY,-10, @b), 1),  -- 16 Kaan   öğrenci aylık, SÜRESİ DOLMUŞ
  (14, 2, DATEADD(DAY,-10, @b), DATEADD(DAY, 20, @b), 0);  -- 17 Merve  DONDURULMUŞ (aktif_mi = 0)
 
 -- 8.8 Ödemeler (her üyelik için; biri iade)
 INSERT INTO dbo.ODEME (uye_id, uyelik_id, tutar, odeme_tarihi, odeme_yontemi, durum) VALUES
- ( 1,  1,  1500.00, DATEADD(HOUR, 10, CAST(DATEADD(DAY,-200,@b) AS DATETIME2(0))), N'Nakit',       N'Tamamlandi'),
- ( 1,  2, 12500.00, DATEADD(HOUR, 11, CAST(DATEADD(DAY,-169,@b) AS DATETIME2(0))), N'Kredi Karti', N'Tamamlandi'),
- ( 2,  3,  4000.00, DATEADD(HOUR, 18, CAST(DATEADD(DAY,-60, @b) AS DATETIME2(0))), N'Kredi Karti', N'Tamamlandi'),
- ( 3,  4,  1500.00, DATEADD(HOUR,  9, CAST(DATEADD(DAY,-20, @b) AS DATETIME2(0))), N'Havale',      N'Tamamlandi'),
- ( 4,  5,  7200.00, DATEADD(HOUR, 14, CAST(DATEADD(DAY,-100,@b) AS DATETIME2(0))), N'Kredi Karti', N'Tamamlandi'),
- ( 5,  6,  1500.00, DATEADD(HOUR, 19, CAST(DATEADD(DAY,-27, @b) AS DATETIME2(0))), N'Nakit',       N'Tamamlandi'),
- ( 6,  7,  1000.00, DATEADD(HOUR, 12, CAST(DATEADD(DAY,-5,  @b) AS DATETIME2(0))), N'Kredi Karti', N'Tamamlandi'),
- ( 7,  8,  4000.00, DATEADD(HOUR, 17, CAST(DATEADD(DAY,-150,@b) AS DATETIME2(0))), N'Havale',      N'Tamamlandi'),
- ( 7,  9,  4000.00, DATEADD(HOUR, 17, CAST(DATEADD(DAY,-59, @b) AS DATETIME2(0))), N'Havale',      N'Tamamlandi'),
- ( 8, 10, 12500.00, DATEADD(HOUR, 10, CAST(DATEADD(DAY,-300,@b) AS DATETIME2(0))), N'Kredi Karti', N'Tamamlandi'),
- ( 9, 11,  1500.00, DATEADD(HOUR, 20, CAST(DATEADD(DAY,-55, @b) AS DATETIME2(0))), N'Nakit',       N'Tamamlandi'),
- ( 9, 12,  1500.00, DATEADD(HOUR, 20, CAST(DATEADD(DAY,-24, @b) AS DATETIME2(0))), N'Nakit',       N'Tamamlandi'),
- (10, 13,  7200.00, DATEADD(HOUR, 15, CAST(DATEADD(DAY,-170,@b) AS DATETIME2(0))), N'Kredi Karti', N'Tamamlandi'),
- (11, 14,  1500.00, DATEADD(HOUR, 16, CAST(DATEADD(DAY,-90, @b) AS DATETIME2(0))), N'Nakit',       N'Tamamlandi'),
- (12, 15,  4000.00, DATEADD(HOUR, 13, CAST(DATEADD(DAY,-130,@b) AS DATETIME2(0))), N'Kredi Karti', N'Tamamlandi'),
- (13, 16,   250.00, DATEADD(HOUR,  8, CAST(DATEADD(DAY,-10, @b) AS DATETIME2(0))), N'Nakit',       N'Tamamlandi'),
- (14, 17,  1500.00, DATEADD(HOUR, 18, CAST(DATEADD(DAY,-10, @b) AS DATETIME2(0))), N'Kredi Karti', N'Iade');
+ ( 1,  1,  3000.00, DATEADD(HOUR, 10, CAST(DATEADD(DAY,-200,@b) AS DATETIME2(0))), N'Nakit',       N'Tamamlandi'),
+ ( 1,  2, 10000.00, DATEADD(HOUR, 11, CAST(DATEADD(DAY,-169,@b) AS DATETIME2(0))), N'Kredi Karti', N'Tamamlandi'),
+ ( 2,  3,  5000.00, DATEADD(HOUR, 18, CAST(DATEADD(DAY,-60, @b) AS DATETIME2(0))), N'Kredi Karti', N'Tamamlandi'),
+ ( 3,  4,  3000.00, DATEADD(HOUR,  9, CAST(DATEADD(DAY,-20, @b) AS DATETIME2(0))), N'Havale',      N'Tamamlandi'),
+ ( 4,  5,  9000.00, DATEADD(HOUR, 14, CAST(DATEADD(DAY,-100,@b) AS DATETIME2(0))), N'Kredi Karti', N'Tamamlandi'),
+ ( 5,  6,  3000.00, DATEADD(HOUR, 19, CAST(DATEADD(DAY,-27, @b) AS DATETIME2(0))), N'Nakit',       N'Tamamlandi'),
+ ( 6,  7,  2500.00, DATEADD(HOUR, 12, CAST(DATEADD(DAY,-5,  @b) AS DATETIME2(0))), N'Kredi Karti', N'Tamamlandi'),
+ ( 7,  8,  5000.00, DATEADD(HOUR, 17, CAST(DATEADD(DAY,-150,@b) AS DATETIME2(0))), N'Havale',      N'Tamamlandi'),
+ ( 7,  9,  5000.00, DATEADD(HOUR, 17, CAST(DATEADD(DAY,-59, @b) AS DATETIME2(0))), N'Havale',      N'Tamamlandi'),
+ ( 8, 10, 15000.00, DATEADD(HOUR, 10, CAST(DATEADD(DAY,-300,@b) AS DATETIME2(0))), N'Kredi Karti', N'Tamamlandi'),
+ ( 9, 11,  3000.00, DATEADD(HOUR, 20, CAST(DATEADD(DAY,-55, @b) AS DATETIME2(0))), N'Nakit',       N'Tamamlandi'),
+ ( 9, 12,  3000.00, DATEADD(HOUR, 20, CAST(DATEADD(DAY,-24, @b) AS DATETIME2(0))), N'Nakit',       N'Tamamlandi'),
+ (10, 13,  9000.00, DATEADD(HOUR, 15, CAST(DATEADD(DAY,-170,@b) AS DATETIME2(0))), N'Kredi Karti', N'Tamamlandi'),
+ (11, 14,  3000.00, DATEADD(HOUR, 16, CAST(DATEADD(DAY,-90, @b) AS DATETIME2(0))), N'Nakit',       N'Tamamlandi'),
+ (12, 15,  5000.00, DATEADD(HOUR, 13, CAST(DATEADD(DAY,-130,@b) AS DATETIME2(0))), N'Kredi Karti', N'Tamamlandi'),
+ (13, 16,  2500.00, DATEADD(HOUR,  8, CAST(DATEADD(DAY,-40, @b) AS DATETIME2(0))), N'Nakit',       N'Tamamlandi'),
+ (14, 17,  3000.00, DATEADD(HOUR, 18, CAST(DATEADD(DAY,-10, @b) AS DATETIME2(0))), N'Kredi Karti', N'Iade');
 
 -- 8.9 Ders kayıtları (yalnızca aktif üyeler; trigger bunu zaten zorunlu kılar)
 INSERT INTO dbo.DERS_KAYIT (program_id, uye_id, kayit_tarihi, durum) VALUES
@@ -805,7 +810,7 @@ FROM (VALUES
    (10,-160,1110, 75, 1), (10,-70, 1115, 80, 1), (10,-12, 1120, 60, 2),
    (11,-85, 1000, 60, 1), (11,-70,  990, 70, 1),   -- Oğuz: üyelik geçerliyken girmiş
    (12,-120, 840, 60, 2), (12,-50,  850, 60, 2),   -- Gizem: üyelik geçerliyken girmiş
-   (13,-10,  660, 120, 1)                          -- Kaan: günlük paketle girmiş
+   (13,-10,  660, 120, 1)                          -- Kaan: paketinin son günü girmiş
 ) AS g(uye_id, gun, dk, sure, turnike);
 
 -- Bugünkü girişler (henüz çıkış yapmamış olanlar dahil)
@@ -925,6 +930,17 @@ BEGIN TRY
 END TRY
 BEGIN CATCH
     PRINT N'TEST 8 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+GO
+
+-- TEST 9: Parola düz metin olarak kaydedilmeye çalışılıyor -> CHECK (CK_UYE_sifre_hash) ENGELLEMELİ
+BEGIN TRY
+    INSERT INTO dbo.UYE (ad, soyad, tc_no, email, sifre_hash)
+    VALUES (N'Deneme', N'Kullanıcı', '19999999990', N'deneme@ornek.com', 'Kuvvet#Hedef47');
+    PRINT N'TEST 9 BAŞARISIZ: düz metin parola kabul edildi!';
+END TRY
+BEGIN CATCH
+    PRINT N'TEST 9 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': düz metin parola reddedildi (yalnızca BCrypt hash kabul edilir).';
 END CATCH;
 GO
 
