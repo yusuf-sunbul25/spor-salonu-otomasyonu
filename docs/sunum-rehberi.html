@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunum soru-cevap rehberi</title>
+<meta name="claude:search" content="Spor salonu otomasyonu veritabanı projesinin sunumu için soru-cevap rehberi. Hocanın sorabileceği her soru için kısa cevap, kodun bulunduğu dosya ve satır, Azure Data Studio'da gösterme adımları ve kod örneği verir. Trigger, BCrypt parola saklama, stored procedure, transaction, 3NF ve canlı demo sırasını kapsar. Ders sunumu hazırlık kartı, kopya kağıdı gibi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f0f8);--soft:light-dark(#4a5d75,#9fb3c8);
+ --sky:#4fb3e8;--skyd:light-dark(#1f7fb8,#7ccaf2);--org:#ff7a1a;--orgt:light-dark(#c2540a,#ffa25e);
+ --card:light-dark(#f3f8fc,#112338);--line:light-dark(#d6e4ef,#1e3550);--code:light-dark(#0f1e33,#07111d);--codeink:#dbe8f5}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:700}
+h2{font-size:clamp(24px,3.2vw,32px);font-weight:600;margin-bottom:6px}
+h3{font-size:19px;font-weight:600}
+a{color:var(--skyd)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--sky);color:#0b1726;padding:44px 0 36px}
+header p.lead{font-size:18px;max-width:62ch;margin:14px 0 26px;color:#0b1726}
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:stretch}
+.step{background:#ffffffd9;border-radius:14px;padding:14px 14px 12px;position:relative;color:#10223a}
+.step b{display:block;font-family:Outfit,sans-serif;font-size:16px;margin-bottom:4px}
+.step span{font-size:13.5px;line-height:1.4;display:block;overflow-wrap:anywhere}
+.step.hit{background:#10223a;color:#fff}.step.hit b{color:var(--org)}
+.step.no{background:var(--org);color:#fff}
+.step:not(:last-child)::after{content:"→";position:absolute;right:-10px;top:50%;transform:translateY(-50%);font-weight:700;color:#10223a;z-index:1}
+.cap{font-size:13.5px;margin-top:12px;color:#10223a}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:6px;padding:10px 20px;max-width:1240px;margin:0 auto}
+nav a{padding:9px 14px;border-radius:99px;background:var(--card);text-decoration:none;color:var(--ink);font-size:14.5px;font-weight:500;white-space:nowrap}
+nav a:hover,nav a:focus-visible{background:var(--sky);color:#0b1726;outline:none}
+@media(max-width:900px){nav{position:static}}
+section{padding:40px 0 10px}
+section>.wrap>p.sub{color:var(--soft);margin:0 0 20px;max-width:70ch}
+.ezber{width:100%;border-collapse:collapse;font-size:15px}
+.ezber th{text-align:left;font-weight:600;padding:10px 12px;border-bottom:2px solid var(--ink)}
+.ezber td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.ezber td:first-child{font-weight:600;width:28%}
+.qa{display:grid;gap:18px}
+.q{background:var(--card);border-radius:18px;padding:22px 22px 18px;border:1px solid var(--line)}
+.q .say{font-size:17px;margin:10px 0 14px;padding-left:14px;border-left:3px solid var(--org)}
+.q .say::before{content:"Söyleyeceğin: ";font-weight:600;color:var(--orgt)}
+.meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:12px}
+@media(max-width:760px){.meta{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.step:not(:last-child)::after{display:none}}
+.meta div{font-size:14.5px}
+.meta h4{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--soft)}
+.meta ol,.meta ul{margin:0;padding-left:20px}
+.file{overflow-wrap:anywhere;font-family:'JetBrains Mono',monospace;font-size:13.5px;background:light-dark(#e3eef7,#1a3350);padding:1px 6px;border-radius:6px}
+.codebox{position:relative;margin-top:8px}
+pre{background:var(--code);color:var(--codeink);border-radius:12px;padding:16px 16px 14px;margin:0;font:13.5px/1.55 'JetBrains Mono',monospace}
+pre .c{color:#7f9bb6}pre .k{color:#7ccaf2}pre .s{color:#ffb27a}
+.copy{position:absolute;top:8px;right:8px;background:#ffffff1f;color:#fff;border:0;border-radius:8px;padding:8px 12px;font:500 13px Inter,sans-serif;cursor:pointer;min-height:36px}
+.copy:hover,.copy:focus-visible{background:var(--sky);color:#0b1726;outline:none}
+.hash{font-family:'JetBrains Mono',monospace;font-size:clamp(13px,1.9vw,17px);display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 6px}
+.hash span{padding:6px 8px;border-radius:8px;color:#fff}
+.hash .a{background:#10223a}.hash .b{background:var(--org)}.hash .s1{background:#1f7fb8}.hash .h{background:#3b5470;overflow-wrap:anywhere}
+.legend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:13.5px;margin-bottom:14px}
+@media(max-width:760px){.legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.demo{counter-reset:d;display:grid;gap:10px;padding:0;list-style:none;margin:0}
+.demo li{counter-increment:d;display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;background:var(--card);border-radius:14px;padding:14px;border:1px solid var(--line)}
+.demo li::before{content:counter(d);font:700 20px Outfit,sans-serif;background:var(--sky);color:#0b1726;border-radius:10px;height:44px;display:grid;place-items:center}
+.demo b{display:block}
+footer{padding:36px 0 50px;color:var(--soft);font-size:14px}
+@media (prefers-reduced-motion:no-preference){nav a,.copy{transition:background .15s}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start;width:auto!important}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;color:var(--soft);font-weight:500}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header>
+ <div class="wrap">
+  <h1>Hoca sorduğunda neyi, nereden göstereceksin</h1>
+  <p class="lead">Spor Salonu Otomasyonu sunumu için soru-cevap rehberi. Her sorunun yanında söyleyeceğin cümle, kodun dosyası ve satırı, Azure Data Studio'da nasıl açılacağı var. Aşağıdaki akış en çok sorulacak kuralı, yani üyeliği bitmiş üyenin turnikeden geçememesini özetliyor.</p>
+  <div class="flow" aria-label="Üyeliği bitmiş üyenin giriş akışı">
+   <div class="step"><b>Turnike</b><span>Oğuz TC'sini okutur (22334455667)</span></div>
+   <div class="step"><b>API</b><span>SalonGirisController INSERT gönderir</span></div>
+   <div class="step"><b>SALON_GIRIS</b><span>Satır tabloya eklenir</span></div>
+   <div class="step hit"><b>Trigger</b><span>trg_SalonGiris_UyelikKontrol geçerli üyelik arar, bulamaz</span></div>
+   <div class="step hit"><b>ROLLBACK</b><span>Satır geri alınır, THROW 50001 fırlatılır</span></div>
+   <div class="step no"><b>403</b><span>Ekranda kırmızı "Üyelik süresi dolmuş"</span></div>
+  </div>
+  <p class="cap">Kuralı uygulamadaki kod değil, veritabanı uyguluyor. API atlatılsa bile SQL'den doğrudan yapılan INSERT de engellenir.</p>
+ </div>
+</header>
+
+<nav aria-label="Bölümler"><div class="scroll">
+ <a href="#ezber">Hızlı ezber</a><a href="#trigger">Trigger</a><a href="#parola">Parola</a><a href="#rapor">Raporlar</a><a href="#transaction">Transaction</a><a href="#3nf">3NF ve kısıtlar</a><a href="#baglanti">Uygulama bağlantısı</a><a href="#demo">Demo sırası</a>
+</div></nav>
+
+<section id="ezber"><div class="wrap">
+ <h2>Hızlı ezber: tek cümlelik cevaplar</h2>
+ <p class="sub">Satır numaraları <span class="file">database/SporSalonuDB.sql</span> dosyasına göre. Azure Data Studio'da <b>Ctrl+G</b> ile satıra gidebilirsin.</p>
+ <div class="scroll"><table class="ezber stack">
+  <thead><tr><th>Soru</th><th>Cevap</th><th>Nerede</th></tr></thead>
+  <tbody>
+   <tr><td>Trigger nerede?</td><td>İki trigger var: giriş kontrolü ve ders kontenjanı.</td><td>SporSalonuDB.sql 289 ve 350</td></tr>
+   <tr><td>Parolayı nasıl sakladın?</td><td>BCrypt, cost 12, kullanıcıya özel tuzla tek yönlü hash. Düz metin yok.</td><td>SifrePolitikasi.cs 128</td></tr>
+   <tr><td>Düz metin parola girilebilir mi?</td><td>Hayır, CHECK kısıtı yalnızca 60 karakterlik BCrypt formatını kabul eder.</td><td>SporSalonuDB.sql 106, TEST 9</td></tr>
+   <tr><td>Parola kuralları nerede?</td><td>API'de Denetle fonksiyonu, arayüzde anlık kontrol listesi.</td><td>SifrePolitikasi.cs 52</td></tr>
+   <tr><td>Aylık gelir sorgusu?</td><td>sp_AylikGelirRaporu ve vw_AylikGelir, iadeler hariç.</td><td>SporSalonuDB.sql 602 ve 460</td></tr>
+   <tr><td>En dolu ders sorgusu?</td><td>vw_EnDoluDersler, DENSE_RANK ile doluluk sırası.</td><td>SporSalonuDB.sql 422</td></tr>
+   <tr><td>Transaction nerede?</td><td>sp_UyelikSatinAl, UYELIK ve ODEME tek transaction'da.</td><td>SporSalonuDB.sql 528</td></tr>
+   <tr><td>3NF nasıl sağlandı?</td><td>Her tablo tek varlık, fiyat paket tablosunda, ODEME bileşik FK ile bağlı.</td><td>SporSalonuDB.sql 219</td></tr>
+   <tr><td>Kaç tablo var?</td><td>11: 9 zorunlu + YONETICI + OLCUM_KAYDI.</td><td>SporSalonuDB.sql 73–260</td></tr>
+   <tr><td>ORM kullandın mı?</td><td>Hayır, Dapper ile elle yazılmış parametreli SQL.</td><td>SqlBaglantiFabrikasi.cs 25</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<section id="trigger"><div class="wrap">
+ <h2>Trigger soruları</h2>
+ <p class="sub">"Trigger neresi, nasıl çalışıyor, test et" en olası soru.</p>
+ <div class="qa">
+  <article class="q">
+   <h3>"Üyeliği bitmiş üyenin girişini engelleyen trigger nerede?"</h3>
+   <p class="say">SALON_GIRIS tablosundaki AFTER INSERT trigger'ı. Eklenen satırı <code>inserted</code> tablosundan okuyup o gün geçerli bir üyelik arıyor. Bulamazsa ROLLBACK yapıp 50001 hatası fırlatıyor.</p>
+   <div class="meta">
+    <div><h4>Kod</h4><span class="file">database/SporSalonuDB.sql</span>, satır 289: <code>trg_SalonGiris_UyelikKontrol</code></div>
+    <div><h4>Azure Data Studio'da</h4><ol><li>Databases → SporSalonuDB → Tables</li><li>dbo.SALON_GIRIS → Triggers</li><li>Trigger'a sağ tık → <b>Script as Create</b></li></ol></div>
+   </div>
+   <div class="codebox"><button class="copy" type="button">Kopyala</button>
+<pre><span class="k">CREATE OR ALTER TRIGGER</span> dbo.trg_SalonGiris_UyelikKontrol
+<span class="k">ON</span> dbo.SALON_GIRIS <span class="k">AFTER INSERT AS</span>
+...
+<span class="k">IF EXISTS</span> (<span class="k">SELECT</span> 1 <span class="k">FROM</span> inserted i
+           <span class="k">WHERE NOT EXISTS</span> (<span class="k">SELECT</span> 1 <span class="k">FROM</span> dbo.UYELIK m
+                 <span class="k">WHERE</span> m.uye_id = i.uye_id <span class="k">AND</span> m.aktif_mi = 1
+                   <span class="k">AND</span> m.baslangic_tarihi &lt;= <span class="k">CAST</span>(i.giris_zamani <span class="k">AS DATE</span>)
+                   <span class="k">AND</span> m.bitis_tarihi     &gt;= <span class="k">CAST</span>(i.giris_zamani <span class="k">AS DATE</span>)))
+<span class="k">BEGIN</span>
+    <span class="k">ROLLBACK TRANSACTION</span>;
+    <span class="k">THROW</span> 50001, <span class="s">N'Erişim engellendi: Üyelik süresi dolmuş...'</span>, 1;
+<span class="k">END</span>;</pre></div>
+  </article>
+
+  <article class="q">
+   <h3>"Bu trigger başka ne kontrol ediyor?"</h3>
+   <p class="say">Dört kural var, her birinin kendi hata kodu var. API bu kodları HTTP durumlarına çeviriyor.</p>
+   <div class="scroll"><table class="ezber stack">
+    <thead><tr><th>Kod</th><th>Kural</th><th>HTTP</th></tr></thead>
+    <tbody>
+     <tr><td>50001</td><td>Üyelik yok veya süresi dolmuş</td><td>403</td></tr>
+     <tr><td>50002</td><td>Üye hesabı pasif ya da dondurulmuş</td><td>403</td></tr>
+     <tr><td>50003</td><td>Gelecek tarihli giriş</td><td>400</td></tr>
+     <tr><td>50004</td><td>Üye zaten salonda, çıkış yapmadan ikinci giriş</td><td>409</td></tr>
+    </tbody>
+   </table></div>
+  </article>
+
+  <article class="q">
+   <h3>"Kontenjan dolunca kayıt nasıl engelleniyor?"</h3>
+   <p class="say">DERS_KAYIT tablosunda AFTER INSERT, UPDATE trigger'ı var. Eklemeden sonra aktif kayıt sayısını sayıyor. Kontenjanı aşarsa geri alıp 50010 fırlatıyor. Aktif üyeliği olmayan üye için de 50011.</p>
+   <div class="meta">
+    <div><h4>Kod</h4><span class="file">database/SporSalonuDB.sql</span>, satır 350: <code>trg_DersKayit_KontenjanKontrol</code></div>
+    <div><h4>Azure Data Studio'da</h4>Tables → dbo.DERS_KAYIT → Triggers → sağ tık → Script as Create</div>
+   </div>
+  </article>
+
+  <article class="q">
+   <h3>"Çalıştığını göster"</h3>
+   <p class="say">SunumSorgulari.sql dosyasında 6. bölüm süresi dolmuş Oğuz'un girişini, 7. bölüm dolu derse kaydı dener. İkisi de hata mesajıyla reddedilir.</p>
+   <div class="codebox"><button class="copy" type="button">Kopyala</button>
+<pre><span class="c">-- Oğuz (uye_id = 11), üyeliği bitmiş</span>
+<span class="k">INSERT INTO</span> dbo.SALON_GIRIS (uye_id, turnike_no) <span class="k">VALUES</span> (11, 1);
+<span class="c">-- Sonuç: Msg 50001 Erişim engellendi: Üyelik süresi dolmuş...</span></pre></div>
+  </article>
+ </div>
+</div></section>
+
+<section id="parola"><div class="wrap">
+ <h2>Parola soruları</h2>
+ <p class="sub">"Parolayı hangi kodla sakladın, neden MD5 değil, kurallar nerede" sorularına hazır ol.</p>
+ <div class="qa">
+  <article class="q">
+   <h3>"Parolayı hangi kod ile sakladın?"</h3>
+   <p class="say">BCrypt algoritmasıyla, maliyet 12. Her kullanıcı için rastgele bir tuz üretiliyor, parola tuzla birlikte 2¹² tur hash'leniyor. Veritabanında parola değil yalnızca bu hash duruyor. Girişte Verify fonksiyonu girilen parolayı aynı tuzla tekrar hash'leyip karşılaştırıyor.</p>
+   <div class="meta">
+    <div><h4>Kod</h4><ul>
+     <li>Hash: <span class="file">backend/SporSalonu.Api/Services/SifrePolitikasi.cs</span> satır 128</li>
+     <li>Kayıtta kullanımı: <span class="file">Controllers/AuthController.cs</span> satır 93</li>
+     <li>Girişte doğrulama: <span class="file">AuthController.cs</span> satır 116</li></ul></div>
+    <div><h4>Veritabanında</h4><span class="file">SporSalonuDB.sql</span> satır 106: <code>CK_UYE_sifre_hash</code>. Aynı kısıt ANTRENOR ve YONETICI tablolarında da var.</div>
+   </div>
+   <div class="codebox"><button class="copy" type="button">Kopyala</button>
+<pre><span class="c">// SifrePolitikasi.cs</span>
+<span class="k">public const int</span> BcryptMaliyet = 12;
+<span class="k">public static string</span> Hashle(<span class="k">string</span> sifre) =&gt;
+    BCrypt.Net.BCrypt.HashPassword(sifre, workFactor: BcryptMaliyet);
+
+<span class="c">// AuthController.cs (giriş)</span>
+BCrypt.Net.BCrypt.Verify(sifre, hash);</pre></div>
+  </article>
+
+  <article class="q">
+   <h3>"Hash'in içinde ne var?"</h3>
+   <p class="say">60 karakter ve dört parçadan oluşuyor: algoritma, maliyet, 22 karakterlik tuz ve 31 karakterlik asıl hash. Tuz hash'in içinde saklandığı için ayrı bir sütuna gerek yok.</p>
+   <div class="hash" aria-label="Örnek BCrypt hash parçaları"><span class="a">$2a$</span><span class="b">12$</span><span class="s1">QW8XBCYQURfhS3O633N.ee</span><span class="h">qT13Gm/KZaMv6EnIVc.pSpu9ciNMPnm</span></div>
+   <div class="legend"><div><b>$2a$</b> BCrypt sürümü</div><div><b>12$</b> maliyet, 2¹² = 4096 tur</div><div><b>22 karakter</b> rastgele tuz</div><div><b>31 karakter</b> asıl hash</div></div>
+  </article>
+
+  <article class="q">
+   <h3>"Neden MD5 ya da SHA-256 kullanmadın?"</h3>
+   <p class="say">Onlar hızlı olmak için tasarlandı. Saldırgan saniyede milyarlarca deneme yapabilir. BCrypt bilerek yavaş, cost 12'de bir hash yaklaşık çeyrek saniye sürüyor, kaba kuvvet saldırısı pratik olmuyor. Tuz sayesinde aynı parolayı kullanan iki kişinin hash'i de farklı çıkıyor, hazır tablolarla (rainbow table) kırılamıyor.</p>
+  </article>
+
+  <article class="q">
+   <h3>"Parola kuralları nerede, neleri yasakladın?"</h3>
+   <p class="say">API'deki Denetle fonksiyonunda. Arayüz aynı kuralları yazarken anlık gösteriyor ama asıl kontrol sunucuda, çünkü tarayıcı atlatılabilir.</p>
+   <div class="meta">
+    <div><h4>Kod</h4><ul><li><span class="file">Services/SifrePolitikasi.cs</span> satır 52, <code>Denetle</code></li><li><span class="file">frontend/src/utils/sifrePolitikasi.js</span></li></ul></div>
+    <div><h4>Kurallar</h4><ul>
+     <li>En az 10 karakter; büyük, küçük harf, rakam, özel karakter</li>
+     <li>Ad, soyad, e-posta adı yok (Türkçe harf ve <code>4y5e</code> gibi yazımlar da yakalanır)</li>
+     <li>TC'den art arda 3 hane yok</li>
+     <li>Doğum yılı ve gün-ay yok (1998, 1407)</li>
+     <li>Telefondan art arda 4 hane yok</li>
+     <li>1234, abcd, qwer, aaa yok; şifre, parola, spor, salon gibi yaygın kelimeler yok</li></ul></div>
+   </div>
+  </article>
+
+  <article class="q">
+   <h3>"Düz metin parola kaydedilirse ne olur?"</h3>
+   <p class="say">Kaydedilemez. CHECK kısıtı değerin <code>$2a$12$</code> gibi başlamasını ve 60 karakter olmasını istiyor. Uygulama hatalı yazılsa bile veritabanı reddediyor. TEST 9 ve SunumSorgulari.sql 9. bölüm bunu gösteriyor.</p>
+   <div class="codebox"><button class="copy" type="button">Kopyala</button>
+<pre><span class="k">CONSTRAINT</span> CK_UYE_sifre_hash <span class="k">CHECK</span> (
+    sifre_hash <span class="k">LIKE</span> <span class="s">'$2[aby]$[1-3][0-9]$%'</span> <span class="k">AND LEN</span>(sifre_hash) = 60)</pre></div>
+  </article>
+ </div>
+</div></section>
+
+<section id="rapor"><div class="wrap">
+ <h2>Rapor soruları</h2>
+ <div class="qa">
+  <article class="q">
+   <h3>"Aylık geliri nasıl hesaplıyorsun?"</h3>
+   <p class="say">sp_AylikGelirRaporu prosedürü ODEME tablosunu yıl ve aya göre grupluyor, yalnızca 'Tamamlandi' ödemeleri topluyor, iadeleri ayrı gösteriyor. İkinci sonuç kümesi paket dağılımını veriyor; dashboard'daki "Paket Dağılımı" kartı oradan geliyor.</p>
+   <div class="meta">
+    <div><h4>Kod</h4><span class="file">SporSalonuDB.sql</span> satır 602 (prosedür), 460 (vw_AylikGelir)</div>
+    <div><h4>Çalıştır</h4>Programmability → Stored Procedures → sağ tık → Script as Execute, ya da aşağıdaki satır</div>
+   </div>
+   <div class="codebox"><button class="copy" type="button">Kopyala</button>
+<pre><span class="k">EXEC</span> dbo.sp_AylikGelirRaporu;                    <span class="c">-- tüm aylar</span>
+<span class="k">EXEC</span> dbo.sp_AylikGelirRaporu @yil = 2026, @ay = 12; <span class="c">-- sadece Aralık</span></pre></div>
+  </article>
+
+  <article class="q">
+   <h3>"Paket dağılımında Aylık Standart neden 9.000 ₺?"</h3>
+   <p class="say">Paketin fiyatı değil, o ayki toplam satış. Aralık'ta 3 kişi aldı: 3 × 3.000 = 9.000. Üç paketin toplamı da "Bu ayki gelir" kartındaki 16.500'ü veriyor.</p>
+  </article>
+
+  <article class="q">
+   <h3>"En dolu dersi nasıl buluyorsun?"</h3>
+   <p class="say">vw_EnDoluDersler view'ı her seans için kayıtlı üye sayısını kontenjana bölüyor. DENSE_RANK ile doluluk sırası veriyor; eşit oranlı seanslar aynı sırayı alıyor.</p>
+   <div class="meta">
+    <div><h4>Kod</h4><span class="file">SporSalonuDB.sql</span> satır 422</div>
+    <div><h4>Göster</h4>Views → dbo.vw_EnDoluDersler → sağ tık → Select Top 1000</div>
+   </div>
+   <div class="codebox"><button class="copy" type="button">Kopyala</button>
+<pre><span class="k">SELECT</span> doluluk_sirasi, ders_adi, gun_adi, kayitli_uye_sayisi, kontenjan, doluluk_orani
+<span class="k">FROM</span> dbo.vw_EnDoluDersler <span class="k">ORDER BY</span> doluluk_sirasi;</pre></div>
+  </article>
+ </div>
+</div></section>
+
+<section id="transaction"><div class="wrap">
+ <h2>Transaction sorusu</h2>
+ <div class="qa">
+  <article class="q">
+   <h3>"Transaction kullandın mı, nerede?"</h3>
+   <p class="say">Üyelik satışında. sp_UyelikSatinAl hem UYELIK hem ODEME kaydını tek transaction içinde ekliyor. Biri başarısız olursa ikisi de geri alınıyor; ödemesiz üyelik ya da üyeliksiz ödeme oluşmuyor. XACT_ABORT ON ile her hata otomatik ROLLBACK.</p>
+   <div class="meta">
+    <div><h4>Kod</h4><span class="file">SporSalonuDB.sql</span> satır 528. Uygulamadan çağrısı: <span class="file">Controllers/PaketlerController.cs</span> satır 89</div>
+    <div><h4>Demo</h4>SunumSorgulari.sql 8. bölüm: satış yapılır, kayıt sayısı artar, ROLLBACK ile geri döner</div>
+   </div>
+   <div class="codebox"><button class="copy" type="button">Kopyala</button>
+<pre><span class="k">SET XACT_ABORT ON</span>;
+<span class="k">BEGIN TRY</span>
+    <span class="k">BEGIN TRANSACTION</span>;
+        <span class="k">INSERT INTO</span> dbo.UYELIK (...);
+        <span class="k">INSERT INTO</span> dbo.ODEME  (...);
+    <span class="k">COMMIT TRANSACTION</span>;
+<span class="k">END TRY</span>
+<span class="k">BEGIN CATCH</span>
+    <span class="k">IF</span> @@TRANCOUNT &gt; 0 <span class="k">ROLLBACK TRANSACTION</span>;
+    <span class="k">THROW</span>;
+<span class="k">END CATCH</span>;</pre></div>
+  </article>
+ </div>
+</div></section>
+
+<section id="3nf"><div class="wrap">
+ <h2>Normalizasyon ve kısıt soruları</h2>
+ <div class="qa">
+  <article class="q">
+   <h3>"Veritabanın 3NF mi, nasıl?"</h3>
+   <p class="say">Her tablo tek bir varlığı tutuyor ve anahtar olmayan sütunlar yalnızca anahtara bağlı. Paket ücreti UYELIK'te değil UYELIK_PAKETI'nde. Antrenör ve ders bilgisi DERS_PROGRAMI'nda tekrar edilmiyor, yalnızca ID tutuluyor. ODEME, UYELIK'e (uyelik_id, uye_id) bileşik yabancı anahtarıyla bağlı; başka üyenin üyeliğine ödeme yazılamıyor. VKİ saklanmıyor, kilo ve boydan hesaplanıyor.</p>
+   <div class="meta">
+    <div><h4>Kod</h4><ul><li>Bileşik FK: <span class="file">SporSalonuDB.sql</span> satır 219</li><li>Hesaplanan VKİ: satır 249</li></ul></div>
+    <div><h4>Tablolar (11)</h4>UYELIK_PAKETI, UYE, UYELIK, ANTRENOR, DERS, DERS_PROGRAMI, DERS_KAYIT, SALON_GIRIS, ODEME, YONETICI, OLCUM_KAYDI</div>
+   </div>
+  </article>
+
+  <article class="q">
+   <h3>"Hangi kısıtları kullandın?"</h3>
+   <p class="say">PK, FK, UNIQUE, CHECK ve DEFAULT. Örneğin TC 11 haneli olmalı ve 0 ile başlamamalı. E-posta ve TC tekrar edemez. Ödeme yöntemi yalnızca Kredi Kartı, Nakit veya Havale olabilir. Bir antrenör aynı saatte iki derse veremez.</p>
+   <div class="meta">
+    <div><h4>Hepsini listele</h4>SunumSorgulari.sql 3. bölüm</div>
+    <div><h4>Index'ler</h4><span class="file">SporSalonuDB.sql</span> satır 262–273. Turnike ve rapor sorgularının kullandığı sütunlarda.</div>
+   </div>
+   <div class="codebox"><button class="copy" type="button">Kopyala</button>
+<pre><span class="k">CONSTRAINT</span> CK_UYE_tc <span class="k">CHECK</span> (<span class="k">LEN</span>(tc_no) = 11 <span class="k">AND</span> tc_no <span class="k">NOT LIKE</span> <span class="s">'%[^0-9]%'</span>
+                         <span class="k">AND LEFT</span>(tc_no,1) &lt;&gt; <span class="s">'0'</span>)</pre></div>
+  </article>
+ </div>
+</div></section>
+
+<section id="baglanti"><div class="wrap">
+ <h2>Uygulama ile veritabanı bağlantısı</h2>
+ <div class="qa">
+  <article class="q">
+   <h3>"Uygulama veritabanına nasıl bağlanıyor, ORM kullandın mı?"</h3>
+   <p class="say">ORM yok. ASP.NET Core API, Microsoft.Data.SqlClient ile bağlanıyor ve Dapper ile elle yazılmış SQL çalıştırıyor. Bütün sorgular parametreli (@Email gibi), bu yüzden SQL injection'a karşı korumalı. Tarayıcıda hiçbir veri tutulmuyor, her şey SQL Server'dan geliyor.</p>
+   <div class="meta">
+    <div><h4>Kod</h4><ul><li>Bağlantı: <span class="file">Data/SqlBaglantiFabrikasi.cs</span> satır 25</li><li>Bağlantı cümlesi: <span class="file">appsettings.json</span></li></ul></div>
+    <div><h4>Hatalar nasıl ekrana geliyor?</h4><span class="file">Middleware/HataYonetimiMiddleware.cs</span> satır 24. Trigger'ın 50001 hatası 403'e, UNIQUE ihlali (2627) 409'a, CHECK ihlali (547) 400'e çevrilir.</div>
+   </div>
+  </article>
+
+  <article class="q">
+   <h3>"fn_Simdi fonksiyonu ne işe yarıyor?"</h3>
+   <p class="say">Sunucunun saat dilimi ne olursa olsun Türkiye saatini veriyor. Üyelik bitişi ve giriş kontrolü saate bağlı olduğu için GETDATE yerine bunu kullanıyorum.</p>
+   <div class="meta"><div><h4>Kod</h4><span class="file">SporSalonuDB.sql</span> satır 60</div><div></div></div>
+  </article>
+ </div>
+</div></section>
+
+<section id="demo"><div class="wrap">
+ <h2>Canlı demo sırası</h2>
+ <p class="sub">Sunumdan önce Docker'da SQL container'ının çalıştığını kontrol et, backend ve frontend'i başlat. Bu sırayla gitmek 5 dakika sürer.</p>
+ <ol class="demo">
+  <li><div><b>Nesneleri göster</b>Azure Data Studio → SporSalonuDB: tablolar, trigger'lar, view'lar, prosedürler. SunumSorgulari.sql 1–3. bölüm.</div></li>
+  <li><div><b>Trigger kodunu aç</b>SALON_GIRIS → Triggers → Script as Create, kuralı anlat.</div></li>
+  <li><div><b>Turnikede kırmızı</b>Uygulama → Canlı Turnike → <code>22334455667</code> (Oğuz). "Üyelik süresi dolmuş" çıkar.</div></li>
+  <li><div><b>Turnikede yeşil</b><code>9</code> (Can) yaz, kalan gün sayısıyla onay çıkar.</div></li>
+  <li><div><b>Raporlar</b>Dashboard: aylık gelir grafiği ve paket dağılımı. SQL'de <code>EXEC dbo.sp_AylikGelirRaporu</code> ve vw_EnDoluDersler.</div></li>
+  <li><div><b>Transaction</b>SunumSorgulari.sql 8. bölüm: satış, sonra ROLLBACK.</div></li>
+  <li><div><b>Parola</b>Kayıt formunda <code>Ayse1998!</code> dene, kuralların kırmızıya döndüğünü göster. SunumSorgulari.sql 9. bölüm: hash'ler ve reddedilen düz metin.</div></li>
+ </ol>
+</div></section>
+
+<footer><div class="wrap">Giriş bilgileri: admin@sporsalonu.com, antrenör ece.karaca@sporsalonu.com, üye ayse.demir@ornek.com. Hepsinin şifresi Kuvvet#Hedef47.</div></footer>
+
+<script>
+{
+  document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
+    const t = b.parentElement.querySelector('pre').innerText
+    try { await navigator.clipboard.writeText(t); b.textContent = 'Kopyalandı' }
+    catch { b.textContent = 'Seçip kopyala' }
+    setTimeout(() => (b.textContent = 'Kopyala'), 1600)
+  }))
+}
+</script>
+</body>
+</html>
