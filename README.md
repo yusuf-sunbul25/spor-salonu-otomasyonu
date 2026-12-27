@@ -37,7 +37,7 @@ docker compose up -d mssql
 docker compose --profile init run --rm db-init
 ```
 
-İkinci komut `SporSalonuDB.sql`'i çalıştırır. Çıktıda `TEST 1 OK … TEST 9 OK` satırlarını görmelisiniz.
+İkinci komut `SporSalonuDB.sql`'i çalıştırır. Çıktıda `TEST 1 OK … TEST 9 OK`, `GÜVENLİK 1–5 OK`, `İŞLEM 1–2 OK` ve `YEDEK OK` satırlarını görmelisiniz.
 Script'i Azure Data Studio veya VS Code'daki **SQL Server (mssql)** eklentisiyle de çalıştırabilirsiniz
 (Sunucu: `localhost,1433`, kullanıcı: `sa`, şifre: `Spor.Salonu2026!`, "Trust server certificate" açık).
 
@@ -167,6 +167,12 @@ Kurallara uymayan şifrede API `400` döner ve ihlal edilen kuralları `detay.ku
 | En dolu ders | `vw_EnDoluDersler` (seans), `vw_DersBazliDoluluk` (ders) |
 | Atomik üyelik satışı | `sp_UyelikSatinAl` (UYELIK + ODEME tek transaction) |
 | Güvenli parola saklama | BCrypt cost 12 + `CK_*_sifre_hash` CHECK kısıtları + parola politikası |
+| UPDATE / DELETE örnekleri | Betiğin 10. bölümü (öncesi / sonrası listelenir) |
+| Sorgular | S1–S12 (11. bölüm): 6 çok tablolu birleştirme (2 LEFT JOIN), 6 GROUP BY (2 HAVING), 3 alt sorgulu, metin ve tarih fonksiyonları |
+| Kullanıcı tanımlı fonksiyon | `fn_KalanGun(@uye_id)`, `fn_Simdi()` |
+| Rol / kullanıcı / yetki | `rol_Resepsiyon`, `rol_Antrenor`, `rol_Raporlama`; `usr_*` kullanıcıları; GRANT / DENY / REVOKE (12. bölüm) |
+| İşlem yönetimi | Ders değiştirme: COMMIT ve ROLLBACK örnekleri (13. bölüm) |
+| Yedekleme | `BACKUP DATABASE` → `RESTORE VERIFYONLY` → `SporSalonuDB_Geri` olarak `RESTORE` (14. bölüm) |
 | 3NF | Her tablo tek varlık. `ODEME.uye_id` bileşik FK `(uyelik_id, uye_id)` ile UYELIK'e bağlıdır, tutarsızlık oluşamaz. VKİ kalıcı olmayan hesaplanmış sütundur |
 
 SQL hata kodlarının HTTP karşılığı `HataYonetimiMiddleware` içinde tanımlıdır: 50001/50002 → 403, 50010/50011 → 400,

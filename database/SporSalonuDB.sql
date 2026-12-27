@@ -12,8 +12,15 @@
      5. Trigger'lar  (üyelik bitmiş giriş engeli, kontenjan kontrolü)
      6. View'lar     (aylık gelir, en dolu dersler, aktif üyelik ...)
      7. Stored Procedure'ler (sp_UyelikSatinAl, sp_AylikGelirRaporu ...)
-     8. Örnek veriler
-     9. Test sorguları
+     7.4 Kullanıcı tanımlı fonksiyon (fn_KalanGun)
+     8. Örnek veriler (INSERT)
+     9. Test sorguları (iş kurallarının sınanması)
+    10. Veri işleme örnekleri (UPDATE / DELETE)
+    11. Sorgular (S1 - S12)
+    12. Güvenlik (ROLE / USER / GRANT / DENY / REVOKE)
+    13. İşlem yönetimi (BEGIN TRAN / COMMIT / ROLLBACK)
+    14. Yedekleme ve geri yükleme (BACKUP / RESTORE)
+   Betik boş bir sunucuda baştan sona tek seferde (F5) hatasız çalışır.
    Örnek kullanıcıların şifresi: Kuvvet#Hedef47   (BCrypt, cost 12, tuzlu hash)
    ===================================================================== */
 
@@ -36,6 +43,15 @@ GO
 DROP VIEW IF EXISTS dbo.vw_AylikGelir, dbo.vw_EnDoluDersler, dbo.vw_DersBazliDoluluk,
                     dbo.vw_UyeAktifUyelik, dbo.vw_SuresiYaklasanUyelikler, dbo.vw_DersProgrami;
 DROP PROCEDURE IF EXISTS dbo.sp_UyelikSatinAl, dbo.sp_AylikGelirRaporu, dbo.sp_SuresiDolanUyelikleriKapat;
+DROP FUNCTION IF EXISTS dbo.fn_KalanGun;
+
+-- Güvenlik nesneleri (12. bölümde yeniden oluşturulur)
+DROP USER IF EXISTS usr_resepsiyon;
+DROP USER IF EXISTS usr_antrenor;
+DROP USER IF EXISTS usr_rapor;
+DROP ROLE IF EXISTS rol_Resepsiyon;
+DROP ROLE IF EXISTS rol_Antrenor;
+DROP ROLE IF EXISTS rol_Raporlama;
 
 DROP TABLE IF EXISTS dbo.OLCUM_KAYDI;
 DROP TABLE IF EXISTS dbo.ODEME;
@@ -641,6 +657,30 @@ BEGIN
 END;
 GO
 
+/* 7.4 KULLANICI TANIMLI FONKSİYON: üyenin kalan üyelik günü
+   Üyenin süren ve ileri tarihli (yenileme) aktif üyeliklerinin en son bitiş
+   gününe kaç gün kaldığını döndürür; geçerli üyeliği yoksa 0 döner.
+   Kalan gün tabloda saklanmaz (hesaplanabilen değer), her sorguda bu fonksiyonla bulunur. */
+CREATE OR ALTER FUNCTION dbo.fn_KalanGun (@uye_id INT)
+RETURNS INT
+AS
+BEGIN
+    DECLARE @bugun DATE = CAST(dbo.fn_Simdi() AS DATE),
+            @son   DATE;
+
+    SELECT @son = MAX(bitis_tarihi)
+    FROM dbo.UYELIK
+    WHERE uye_id = @uye_id
+      AND aktif_mi = 1
+      AND bitis_tarihi >= @bugun
+      AND EXISTS (SELECT 1 FROM dbo.UYELIK s           -- bugün geçerli bir üyelik olmalı
+                  WHERE s.uye_id = @uye_id AND s.aktif_mi = 1
+                    AND @bugun BETWEEN s.baslangic_tarihi AND s.bitis_tarihi);
+
+    RETURN ISNULL(DATEDIFF(DAY, @bugun, @son), 0);
+END;
+GO
+
 /* ---------------------------------------------------------------------
    8. ÖRNEK VERİLER
    Tarihler bugüne göre (dbo.fn_Simdi) hesaplanır; script ne zaman çalışırsa
@@ -652,10 +692,18 @@ DECLARE @h VARCHAR(100) = '$2a$12$QW8XBCYQURfhS3O633N.eeqT13Gm/KZaMv6EnIVc.pSpu9
 DECLARE @b DATE = CAST(dbo.fn_Simdi() AS DATE);
 DECLARE @simdi DATETIME2(0) = dbo.fn_Simdi();
 
--- 8.1 Yönetici
-INSERT INTO dbo.YONETICI (ad, soyad, email, sifre_hash) VALUES
- (N'Bedirhan', N'PESCİ', N'admin@sporsalonu.com', @h),
- (N'Kerem', N'Doğan', N'resepsiyon@sporsalonu.com', @h);
+-- 8.1 Yöneticiler ve personel hesapları (10 kayıt; biri işten ayrılmış: aktif_mi = 0)
+INSERT INTO dbo.YONETICI (ad, soyad, email, sifre_hash, aktif_mi) VALUES
+ (N'Bedirhan', N'PESCİ',    N'admin@sporsalonu.com',          @h, 1),
+ (N'Kerem',    N'Doğan',    N'resepsiyon@sporsalonu.com',     @h, 1),
+ (N'Sevgi',    N'Uçar',     N'sevgi.ucar@sporsalonu.com',     @h, 1),
+ (N'Onur',     N'Tekin',    N'onur.tekin@sporsalonu.com',     @h, 1),
+ (N'Pınar',    N'Ateş',     N'pinar.ates@sporsalonu.com',     @h, 1),
+ (N'Hakan',    N'Ekinci',   N'hakan.ekinci@sporsalonu.com',   @h, 1),
+ (N'Buse',     N'Turan',    N'buse.turan@sporsalonu.com',     @h, 1),
+ (N'Serkan',   N'Işık',     N'serkan.isik@sporsalonu.com',    @h, 1),
+ (N'Nazlı',    N'Kılıç',    N'nazli.kilic@sporsalonu.com',    @h, 1),
+ (N'Volkan',   N'Sarı',     N'volkan.sari@sporsalonu.com',    @h, 0);
 
 -- 8.2 Paketler
 INSERT INTO dbo.UYELIK_PAKETI (paket_adi, sure_gun, ucret, aciklama, aktif_mi) VALUES
@@ -684,12 +732,19 @@ INSERT INTO dbo.UYE (ad, soyad, tc_no, telefon, email, dogum_tarihi, sifre_hash,
  (N'Merve',   N'Yıldız',   '55667788990', '05356789012', N'merve.yildiz@ornek.com',  '1994-08-08', @h, DATEADD(DAY,-10, @simdi), N'Dondurulmus'), -- dondurulmuş
  (N'Tolga',   N'Aksoy',    '66778899001', '05367890123', N'tolga.aksoy@ornek.com',   '1998-04-04', @h, DATEADD(DAY,-1,  @simdi), N'Aktif');   -- hiç paket almamış
 
--- 8.4 Antrenörler (4 kişi)
+-- 8.4 Antrenörler (10 kişi; 5-10 numaralılara henüz seans atanmadı, biri ayrıldı)
 INSERT INTO dbo.ANTRENOR (ad, soyad, uzmanlik_alani, telefon, email, sifre_hash, ise_giris_tarihi) VALUES
  (N'Cem',    N'Tunç',    N'Fonksiyonel Antrenman & CrossFit', '05441112233', N'cem.tunc@sporsalonu.com',    @h, '2021-03-01'),
  (N'Ece',    N'Karaca',  N'Yoga & Pilates',                   '05442223344', N'ece.karaca@sporsalonu.com',  @h, '2022-06-15'),
  (N'Murat',  N'Bulut',   N'Kickboks & Kondisyon',             '05443334455', N'murat.bulut@sporsalonu.com', @h, '2020-09-01'),
- (N'Derya',  N'Sönmez',  N'Spinning & Dans',                  '05444445566', N'derya.sonmez@sporsalonu.com',@h, '2023-01-10');
+ (N'Derya',  N'Sönmez',  N'Spinning & Dans',                  '05444445566', N'derya.sonmez@sporsalonu.com',@h, '2023-01-10'),
+ (N'Alper',  N'Yavuz',   N'Vücut Geliştirme',                 '05445556677', N'alper.yavuz@sporsalonu.com', @h, '2024-02-01'),
+ (N'İrem',   N'Başaran', N'Pilates',                          '05446667788', N'irem.basaran@sporsalonu.com',@h, '2024-09-16'),
+ (N'Kadir',  N'Özdemir', N'Kuvvet & Kondisyon',               '05447778899', N'kadir.ozdemir@sporsalonu.com',@h,'2025-03-03'),
+ (N'Sinem',  N'Acar',    N'Fizyoterapi & Rehabilitasyon',     '05448889900', N'sinem.acar@sporsalonu.com',  @h, '2025-07-21'),
+ (N'Tuna',   N'Erdem',   N'Yüzme & Kardiyo',                  '05449990011', N'tuna.erdem@sporsalonu.com',  @h, '2026-01-12'),
+ (N'Gökhan', N'Yücel',   N'Kickboks',                         '05440001122', N'gokhan.yucel@sporsalonu.com',@h, '2019-05-06');
+UPDATE dbo.ANTRENOR SET aktif_mi = 0 WHERE email = N'gokhan.yucel@sporsalonu.com';   -- işten ayrılmış antrenör
 
 -- 8.5 Dersler (6 adet)
 INSERT INTO dbo.DERS (ders_adi, kategori, aciklama, varsayilan_kontenjan, sure_dakika) VALUES
@@ -827,7 +882,15 @@ INSERT INTO dbo.OLCUM_KAYDI (uye_id, antrenor_id, olcum_tarihi, kilo_kg, boy_cm,
  (4, 2, DATEADD(DAY,-95, @b), 62.00, 165, 27.0, N'Başlangıç ölçümü'),
  (4, 2, DATEADD(DAY,-10, @b), 59.30, 165, 24.1, N'Esneklik belirgin arttı'),
  (8, 4, DATEADD(DAY,-280,@b), 70.10, 170, 26.3, NULL),
- (8, 4, DATEADD(DAY,-30, @b), 66.80, 170, 22.9, N'Kardiyo kapasitesi arttı');
+ (8, 4, DATEADD(DAY,-30, @b), 66.80, 170, 22.9, N'Kardiyo kapasitesi arttı'),
+ (2, 2, DATEADD(DAY,-55, @b), 58.40, 163, 25.2, N'Başlangıç ölçümü'),
+ (2, 2, DATEADD(DAY,-8,  @b), 57.10, 163, 23.9, NULL),
+ (3, 5, DATEADD(DAY,-18, @b), 92.30, 182, 26.8, N'Kas kütlesi artırma programı'),
+ (5, 7, DATEADD(DAY,-25, @b), 76.00, 175, 18.4, N'Kuvvet testi yapıldı'),
+ (7, 1, DATEADD(DAY,-140,@b), 95.70, 185, 28.1, N'Başlangıç ölçümü'),
+ (7, 1, DATEADD(DAY,-20, @b), 89.90, 185, 24.7, N'Kardiyo süresi artırıldı'),
+ (10,3, DATEADD(DAY,-150,@b), 68.20, 172, 21.5, NULL),
+ (10,3, DATEADD(DAY,-12, @b), 66.90, 172, 19.8, N'Kondisyon belirgin arttı');
 
 -- 8.12 Saklı yordam ile canlı satın alma örnekleri (transaction)
 EXEC dbo.sp_UyelikSatinAl @uye_id = 15, @paket_id = 2, @odeme_yontemi = N'Kredi Karti';   -- Tolga ilk paketini alıyor
@@ -944,47 +1007,516 @@ BEGIN CATCH
 END CATCH;
 GO
 
--- RAPOR 1: AYLIK GELİR (özet + paket dağılımı)
-EXEC dbo.sp_AylikGelirRaporu;                                   -- tüm aylar
--- EXEC dbo.sp_AylikGelirRaporu @yil = 2026, @ay = 12;          -- belirli bir ay
+/* =====================================================================
+   10. VERİ İŞLEME ÖRNEKLERİ (UPDATE / DELETE)
+   Her örnekte önce kaydın durumu, sonra işlem, sonra yeni durum listelenir.
+   ===================================================================== */
 
--- RAPOR 1b: View ile aylık gelir
-SELECT yil, ay, SUM(toplam_tutar) AS toplam_gelir, SUM(odeme_adedi) AS odeme_adedi
-FROM dbo.vw_AylikGelir
-GROUP BY yil, ay
-ORDER BY yil DESC, ay DESC;
+-- 10.1 UPDATE: Üye telefon numarasını değiştirdi (iletişim bilgisinin güncellenmesi)
+SELECT uye_id, ad, soyad, telefon AS once_telefon FROM dbo.UYE WHERE uye_id = 3;
 
--- RAPOR 2: EN DOLU DERSLER (en doludan en boşa)
+UPDATE dbo.UYE
+SET telefon = '05469990011'
+WHERE uye_id = 3;
+
+SELECT uye_id, ad, soyad, telefon AS sonra_telefon FROM dbo.UYE WHERE uye_id = 3;
+GO
+
+-- 10.2 UPDATE: Elif (uye_id = 6) Pazartesi CrossFit seansından ayrıldı.
+--      İş kuralı: iptal edilen kayıt silinmez, durumu 'Iptal' yapılır (geçmiş korunur).
+SELECT program_id, ders_adi, kayitli_uye_sayisi AS once_kayitli, bos_yer AS once_bos_yer
+FROM dbo.vw_DersProgrami WHERE program_id = 1;
+
+UPDATE dbo.DERS_KAYIT
+SET durum = N'Iptal'
+WHERE program_id = 1 AND uye_id = 6 AND durum = N'Aktif';
+
+SELECT program_id, ders_adi, kayitli_uye_sayisi AS sonra_kayitli, bos_yer AS sonra_bos_yer
+FROM dbo.vw_DersProgrami WHERE program_id = 1;
+GO
+
+-- 10.3 DELETE: 7 günden eski İPTAL edilmiş ders kayıtlarının temizlenmesi.
+--      Yeni iptal edilen kayıt (10.2) 7 günü doldurmadığı için silinmez.
+SELECT kayit_id, program_id, uye_id, kayit_tarihi, durum
+FROM dbo.DERS_KAYIT WHERE durum = N'Iptal';
+
+DELETE FROM dbo.DERS_KAYIT
+WHERE durum = N'Iptal'
+  AND kayit_tarihi < DATEADD(DAY, -7, dbo.fn_Simdi());
+
+SELECT kayit_id, program_id, uye_id, kayit_tarihi, durum
+FROM dbo.DERS_KAYIT WHERE durum = N'Iptal';
+GO
+
+-- 10.4 INSERT + DELETE: Yanlış üyeye girilen ölçüm kaydının silinmesi
+INSERT INTO dbo.OLCUM_KAYDI (uye_id, antrenor_id, kilo_kg, boy_cm, notlar)
+VALUES (15, 1, 81.40, 178, N'HATALI GİRİŞ: Ahmet''in ölçümü Tolga''ya girildi');
+
+SELECT olcum_id, uye_id, kilo_kg, notlar FROM dbo.OLCUM_KAYDI WHERE uye_id = 15;
+
+DELETE FROM dbo.OLCUM_KAYDI
+WHERE uye_id = 15 AND notlar LIKE N'HATALI GİRİŞ%';
+
+SELECT COUNT(*) AS tolga_olcum_sayisi FROM dbo.OLCUM_KAYDI WHERE uye_id = 15;
+GO
+
+/* =====================================================================
+   11. SORGULAR (S1 - S12)
+   Türkçe ay / gün adları için oturum dili Türkçe yapılır.
+   ===================================================================== */
+SET LANGUAGE Turkish;
+GO
+
+-- S1: Bugün geçerli üyeliği olan üyeler, paketleri ve kalan günleri (resepsiyon günlük listesi)
+--     yenileme_dahil_kalan_gun: ileri tarihli yenileme paketi de sayılır (fn_KalanGun)
+--     [3 tablolu INNER JOIN, DATEDIFF, kullanıcı tanımlı fonksiyon]
+SELECT  u.uye_id,
+        u.ad + N' ' + u.soyad                        AS uye,
+        p.paket_adi,
+        m.baslangic_tarihi,
+        m.bitis_tarihi,
+        DATEDIFF(DAY, CAST(dbo.fn_Simdi() AS DATE), m.bitis_tarihi) AS bu_uyelik_kalan_gun,
+        dbo.fn_KalanGun(u.uye_id)                    AS yenileme_dahil_kalan_gun
+FROM dbo.UYE u
+INNER JOIN dbo.UYELIK        m ON m.uye_id   = u.uye_id
+INNER JOIN dbo.UYELIK_PAKETI p ON p.paket_id = m.paket_id
+WHERE m.aktif_mi = 1
+  AND CAST(dbo.fn_Simdi() AS DATE) BETWEEN m.baslangic_tarihi AND m.bitis_tarihi
+ORDER BY bu_uyelik_kalan_gun, uye;
+
+-- S2: Antrenörlerin haftalık seans sayısı ve derslerine kayıtlı üye sayısı
+--     Seansı olmayan antrenörler de 0 ile listelenir. [LEFT JOIN, GROUP BY, COUNT]
+SELECT  a.antrenor_id,
+        a.ad + N' ' + a.soyad                        AS antrenor,
+        a.uzmanlik_alani,
+        COUNT(DISTINCT p.program_id)                 AS haftalik_seans,
+        COUNT(k.kayit_id)                            AS aktif_kayit
+FROM dbo.ANTRENOR a
+LEFT JOIN dbo.DERS_PROGRAMI p ON p.antrenor_id = a.antrenor_id
+LEFT JOIN dbo.DERS_KAYIT    k ON k.program_id  = p.program_id AND k.durum = N'Aktif'
+WHERE a.aktif_mi = 1
+GROUP BY a.antrenor_id, a.ad, a.soyad, a.uzmanlik_alani
+ORDER BY aktif_kayit DESC, antrenor;
+
+-- S3: Bir üyenin (Ahmet, uye_id = 1) haftalık ders takvimi
+--     UYE ile DERS_PROGRAMI arasındaki M:N ilişki DERS_KAYIT ara tablosu üzerinden okunur.
+--     [4 tablolu INNER JOIN]
+SELECT  d.ders_adi,
+        p.gun_adi,
+        p.baslangic_saati,
+        p.bitis_saati,
+        p.salon_bolumu,
+        a.ad + N' ' + a.soyad                        AS antrenor
+FROM dbo.DERS_KAYIT k
+INNER JOIN dbo.DERS_PROGRAMI p ON p.program_id  = k.program_id
+INNER JOIN dbo.DERS          d ON d.ders_id     = p.ders_id
+INNER JOIN dbo.ANTRENOR      a ON a.antrenor_id = p.antrenor_id
+WHERE k.uye_id = 1 AND k.durum = N'Aktif'
+ORDER BY CASE p.gun_adi WHEN N'Pazartesi' THEN 1 WHEN N'Salı' THEN 2 WHEN N'Çarşamba' THEN 3
+                        WHEN N'Perşembe' THEN 4 WHEN N'Cuma' THEN 5 WHEN N'Cumartesi' THEN 6 ELSE 7 END,
+         p.baslangic_saati;
+
+-- S4: Toplam geliri 10.000 TL ve üzeri olan paketler (tamamlanan ödemeler)
+--     [3 tablolu JOIN, GROUP BY, HAVING, SUM, AVG]
+SELECT  p.paket_adi,
+        COUNT(*)                                     AS satis_adedi,
+        SUM(o.tutar)                                 AS toplam_gelir,
+        CAST(AVG(o.tutar) AS DECIMAL(10,2))          AS ortalama_tutar
+FROM dbo.ODEME o
+INNER JOIN dbo.UYELIK        m ON m.uyelik_id = o.uyelik_id
+INNER JOIN dbo.UYELIK_PAKETI p ON p.paket_id  = m.paket_id
+WHERE o.durum = N'Tamamlandi'
+GROUP BY p.paket_adi
+HAVING SUM(o.tutar) >= 10000
+ORDER BY toplam_gelir DESC;
+
+-- S5: Son 30 günde salona en az 3 kez gelen düzenli üyeler
+--     [GROUP BY, HAVING, DATEADD, DATEDIFF, MAX]
+SELECT  u.ad + N' ' + u.soyad                        AS uye,
+        COUNT(*)                                     AS giris_sayisi,
+        MAX(g.giris_zamani)                          AS son_giris,
+        AVG(DATEDIFF(MINUTE, g.giris_zamani, g.cikis_zamani)) AS ort_kalma_dk
+FROM dbo.SALON_GIRIS g
+INNER JOIN dbo.UYE u ON u.uye_id = g.uye_id
+WHERE g.giris_zamani >= DATEADD(DAY, -30, dbo.fn_Simdi())
+GROUP BY u.uye_id, u.ad, u.soyad
+HAVING COUNT(*) >= 3
+ORDER BY giris_sayisi DESC, uye;
+
+-- S6: Ortalama ödeme tutarının üzerinde ödeme yapan üyeler
+--     [WHERE içinde skaler alt sorgu, AVG]
+SELECT  u.ad + N' ' + u.soyad                        AS uye,
+        o.tutar,
+        CAST(o.odeme_tarihi AS DATE)                 AS odeme_tarihi,
+        (SELECT CAST(AVG(tutar) AS DECIMAL(10,2))
+         FROM dbo.ODEME WHERE durum = N'Tamamlandi') AS ortalama_odeme
+FROM dbo.ODEME o
+INNER JOIN dbo.UYE u ON u.uye_id = o.uye_id
+WHERE o.durum = N'Tamamlandi'
+  AND o.tutar > (SELECT AVG(tutar) FROM dbo.ODEME WHERE durum = N'Tamamlandi')
+ORDER BY o.tutar DESC, uye;
+
+-- S7: Geçerli üyeliği olduğu hâlde hiçbir grup dersine kayıtlı olmayan üyeler
+--     (antrenörlerin ders önerisi yapacağı liste) [NOT EXISTS ve IN alt sorguları]
+SELECT  u.uye_id,
+        u.ad + N' ' + u.soyad                        AS uye,
+        u.email
+FROM dbo.UYE u
+WHERE u.uye_id IN (SELECT m.uye_id FROM dbo.UYELIK m
+                   WHERE m.aktif_mi = 1
+                     AND CAST(dbo.fn_Simdi() AS DATE) BETWEEN m.baslangic_tarihi AND m.bitis_tarihi)
+  AND NOT EXISTS (SELECT 1 FROM dbo.DERS_KAYIT k
+                  WHERE k.uye_id = u.uye_id AND k.durum = N'Aktif')
+ORDER BY u.uye_id;
+
+-- S8: KVKK'ya uygun maskelenmiş üye listesi (resepsiyon ekranı)
+--     [Metin fonksiyonları: UPPER, LEFT, RIGHT, REPLICATE, SUBSTRING, CHARINDEX, LEN, CONCAT]
+SELECT  u.uye_id,
+        CONCAT(u.ad, N' ', UPPER(u.soyad))                            AS ad_soyad,
+        LEFT(u.tc_no, 3) + REPLICATE('*', 5) + RIGHT(u.tc_no, 3)      AS tc_maskeli,
+        LEFT(u.telefon, 4) + N' *** ** ' + RIGHT(u.telefon, 2)        AS telefon_maskeli,
+        SUBSTRING(u.email, CHARINDEX('@', u.email) + 1, LEN(u.email)) AS eposta_alan_adi
+FROM dbo.UYE u
+ORDER BY u.soyad;
+
+-- S9: Üyelerin yaşı, yaş grubu ve doğum ayı (kampanya hedeflemesi)
+--     [Tarih fonksiyonları: DATEDIFF, DATEADD, YEAR, MONTH, DATENAME]
+SELECT  u.ad + N' ' + u.soyad                        AS uye,
+        u.dogum_tarihi,
+        DATEDIFF(YEAR, u.dogum_tarihi, CAST(dbo.fn_Simdi() AS DATE))
+          - CASE WHEN DATEADD(YEAR, DATEDIFF(YEAR, u.dogum_tarihi, CAST(dbo.fn_Simdi() AS DATE)), u.dogum_tarihi)
+                      > CAST(dbo.fn_Simdi() AS DATE) THEN 1 ELSE 0 END  AS yas,
+        CASE WHEN YEAR(u.dogum_tarihi) >= 2000 THEN N'18-26'
+             WHEN YEAR(u.dogum_tarihi) >= 1990 THEN N'27-36'
+             ELSE N'37+' END                         AS yas_grubu,
+        DATENAME(MONTH, u.dogum_tarihi)              AS dogum_ayi
+FROM dbo.UYE u
+WHERE u.dogum_tarihi IS NOT NULL
+ORDER BY MONTH(u.dogum_tarihi), DAY(u.dogum_tarihi);
+
+-- S10: Haftanın günlerine göre salon yoğunluğu (son 90 gün) - personel planlaması
+--      [DATENAME, DATEPART, DATEDIFF, GROUP BY]
+SELECT  DATENAME(WEEKDAY, g.giris_zamani)            AS gun,
+        COUNT(*)                                     AS giris_sayisi,
+        COUNT(DISTINCT g.uye_id)                     AS farkli_uye,
+        AVG(DATEDIFF(MINUTE, g.giris_zamani, g.cikis_zamani)) AS ort_kalma_dk
+FROM dbo.SALON_GIRIS g
+WHERE g.giris_zamani >= DATEADD(DAY, -90, dbo.fn_Simdi())
+GROUP BY DATENAME(WEEKDAY, g.giris_zamani), DATEPART(WEEKDAY, g.giris_zamani)
+ORDER BY DATEPART(WEEKDAY, g.giris_zamani);
+
+-- S11: Ölçümü olan üyelerin ilk ve son ölçümü arasındaki kilo değişimi
+--      [ilişkili (correlated) alt sorgular, JOIN, GROUP BY]
+SELECT  u.ad + N' ' + u.soyad                        AS uye,
+        COUNT(*)                                     AS olcum_sayisi,
+        (SELECT TOP (1) o2.kilo_kg FROM dbo.OLCUM_KAYDI o2
+         WHERE o2.uye_id = u.uye_id ORDER BY o2.olcum_tarihi ASC)   AS ilk_kilo,
+        (SELECT TOP (1) o2.kilo_kg FROM dbo.OLCUM_KAYDI o2
+         WHERE o2.uye_id = u.uye_id ORDER BY o2.olcum_tarihi DESC)  AS son_kilo,
+        (SELECT TOP (1) o2.kilo_kg FROM dbo.OLCUM_KAYDI o2
+         WHERE o2.uye_id = u.uye_id ORDER BY o2.olcum_tarihi DESC)
+      - (SELECT TOP (1) o2.kilo_kg FROM dbo.OLCUM_KAYDI o2
+         WHERE o2.uye_id = u.uye_id ORDER BY o2.olcum_tarihi ASC)   AS kilo_degisimi
+FROM dbo.UYE u
+INNER JOIN dbo.OLCUM_KAYDI o ON o.uye_id = u.uye_id
+GROUP BY u.uye_id, u.ad, u.soyad
+HAVING COUNT(*) >= 2
+ORDER BY kilo_degisimi;
+
+-- S12: Üyeliği bitmiş ve yenilememiş üyeler (geri kazanım araması listesi)
+--      [LEFT JOIN ile eşleşmeyen kayıtları bulma, GROUP BY, MAX, DATEDIFF]
+SELECT  u.uye_id,
+        u.ad + N' ' + u.soyad                        AS uye,
+        u.telefon,
+        MAX(m.bitis_tarihi)                          AS son_bitis,
+        DATEDIFF(DAY, MAX(m.bitis_tarihi), CAST(dbo.fn_Simdi() AS DATE)) AS kac_gun_once_bitti
+FROM dbo.UYE u
+INNER JOIN dbo.UYELIK m ON m.uye_id = u.uye_id
+LEFT JOIN dbo.UYELIK gecerli
+       ON gecerli.uye_id   = u.uye_id
+      AND gecerli.aktif_mi = 1
+      AND gecerli.bitis_tarihi >= CAST(dbo.fn_Simdi() AS DATE)
+WHERE gecerli.uyelik_id IS NULL
+  AND u.durum = N'Aktif'
+GROUP BY u.uye_id, u.ad, u.soyad, u.telefon
+ORDER BY kac_gun_once_bitti;
+GO
+
+-- Görünüm kullanım örnekleri (raporlama kullanıcısının okuduğu hazır raporlar)
+EXEC dbo.sp_AylikGelirRaporu;                                   -- tüm aylar (@yil, @ay ile tek ay)
+
 SELECT doluluk_sirasi, ders_adi, antrenor_adi, gun_adi, baslangic_saati,
        kayitli_uye_sayisi, kontenjan, doluluk_orani
 FROM dbo.vw_EnDoluDersler
 ORDER BY doluluk_sirasi, ders_adi;
 
--- RAPOR 2b: Ders bazında (tüm seanslar) en dolu ders
-SELECT TOP (1) WITH TIES ders_adi, toplam_kayit, toplam_kontenjan, doluluk_orani
-FROM dbo.vw_DersBazliDoluluk
-ORDER BY doluluk_orani DESC;
-
--- RAPOR 3: Üyelerin güncel durumu ve kalan gün
-SELECT uye_id, ad, soyad, paket_adi, baslangic_tarihi, son_bitis_tarihi, kalan_gun, uyelik_gecerli
-FROM dbo.vw_UyeAktifUyelik
-ORDER BY uyelik_gecerli DESC, kalan_gun;
-
--- RAPOR 4: Süresi 7 gün içinde dolacak üyelikler
 SELECT * FROM dbo.vw_SuresiYaklasanUyelikler ORDER BY kalan_gun;
 
--- RAPOR 5: Bugünkü salon girişleri
-SELECT g.giris_id, u.ad + N' ' + u.soyad AS uye, g.giris_zamani, g.cikis_zamani, g.turnike_no
-FROM dbo.SALON_GIRIS g
-JOIN dbo.UYE u ON u.uye_id = g.uye_id
-WHERE CAST(g.giris_zamani AS DATE) = CAST(dbo.fn_Simdi() AS DATE)
-ORDER BY g.giris_zamani DESC;
+SET LANGUAGE us_english;
+GO
 
--- RAPOR 6: Antrenör bazında ders yükü ve toplam kayıtlı üye
-SELECT a.ad + N' ' + a.soyad AS antrenor, COUNT(v.program_id) AS haftalik_seans,
-       SUM(v.kayitli_uye_sayisi) AS toplam_kayit
-FROM dbo.ANTRENOR a
-LEFT JOIN dbo.vw_DersProgrami v ON v.antrenor_id = a.antrenor_id
-GROUP BY a.ad, a.soyad
-ORDER BY toplam_kayit DESC;
+/* =====================================================================
+   12. GÜVENLİK: ROLLER, KULLANICILAR VE YETKİLER
+   Kullanıcılar sunucu oturumu (LOGIN) gerektirmeyen veritabanı
+   kullanıcılarıdır; yetkiler rollere verilir, kullanıcılar rollere eklenir.
+   ===================================================================== */
+
+-- 12.1 Roller (rapor 1.3'teki kullanıcı rollerinin karşılığı)
+CREATE ROLE rol_Resepsiyon;
+CREATE ROLE rol_Antrenor;
+CREATE ROLE rol_Raporlama;
+GO
+
+-- 12.2 Kullanıcılar ve rol üyelikleri
+CREATE USER usr_resepsiyon WITHOUT LOGIN;
+CREATE USER usr_antrenor   WITHOUT LOGIN;
+CREATE USER usr_rapor      WITHOUT LOGIN;
+
+ALTER ROLE rol_Resepsiyon ADD MEMBER usr_resepsiyon;
+ALTER ROLE rol_Antrenor   ADD MEMBER usr_antrenor;
+ALTER ROLE rol_Raporlama  ADD MEMBER usr_rapor;
+GO
+
+-- 12.3 Resepsiyon: üye kaydı, salon girişi ve paket satışı yapar; parola özetini ve
+--      yönetici hesaplarını göremez, ödeme kaydını silemez.
+GRANT SELECT, INSERT, UPDATE ON dbo.UYE           TO rol_Resepsiyon;
+DENY  SELECT, UPDATE ON dbo.UYE (sifre_hash)      TO rol_Resepsiyon;   -- sütun düzeyinde engel
+GRANT SELECT, INSERT ON dbo.SALON_GIRIS           TO rol_Resepsiyon;
+GRANT UPDATE ON dbo.SALON_GIRIS (cikis_zamani)    TO rol_Resepsiyon;   -- yalnızca çıkış saati
+GRANT SELECT ON dbo.UYELIK_PAKETI                 TO rol_Resepsiyon;
+GRANT SELECT ON dbo.UYELIK                        TO rol_Resepsiyon;
+GRANT SELECT ON dbo.ODEME                         TO rol_Resepsiyon;
+GRANT SELECT ON dbo.vw_UyeAktifUyelik             TO rol_Resepsiyon;
+GRANT SELECT ON dbo.vw_DersProgrami               TO rol_Resepsiyon;
+GRANT EXECUTE ON dbo.sp_UyelikSatinAl             TO rol_Resepsiyon;   -- satış yalnızca yordamla
+DENY  INSERT, UPDATE, DELETE ON dbo.UYELIK        TO rol_Resepsiyon;
+DENY  INSERT, UPDATE, DELETE ON dbo.ODEME         TO rol_Resepsiyon;
+DENY  SELECT ON dbo.YONETICI                      TO rol_Resepsiyon;
+
+-- 12.4 Antrenör: ders programını ve kayıtları görür, ölçüm girer; ödemeleri göremez.
+GRANT SELECT ON dbo.vw_DersProgrami               TO rol_Antrenor;
+GRANT SELECT ON dbo.DERS_KAYIT                    TO rol_Antrenor;
+GRANT SELECT, INSERT, UPDATE ON dbo.OLCUM_KAYDI   TO rol_Antrenor;
+DENY  SELECT ON dbo.ODEME                         TO rol_Antrenor;
+DENY  SELECT ON dbo.YONETICI                      TO rol_Antrenor;
+
+-- 12.5 Raporlama: yalnızca rapor görünümlerini ve gelir raporu yordamını okur.
+GRANT SELECT ON dbo.vw_AylikGelir                 TO rol_Raporlama;
+GRANT SELECT ON dbo.vw_EnDoluDersler              TO rol_Raporlama;
+GRANT SELECT ON dbo.vw_DersBazliDoluluk           TO rol_Raporlama;
+GRANT SELECT ON dbo.vw_SuresiYaklasanUyelikler    TO rol_Raporlama;
+GRANT EXECUTE ON dbo.sp_AylikGelirRaporu          TO rol_Raporlama;
+DENY  INSERT, UPDATE, DELETE ON SCHEMA::dbo       TO rol_Raporlama;
+
+-- 12.6 REVOKE: Raporlama rolüne geçici olarak verilen üye listesi yetkisi geri alınır
+--      (kişisel veri içerdiği için raporlama kullanıcısı görmemelidir).
+GRANT  SELECT ON dbo.vw_UyeAktifUyelik TO rol_Raporlama;
+REVOKE SELECT ON dbo.vw_UyeAktifUyelik FROM rol_Raporlama;
+GO
+
+-- 12.7 Verilen yetkilerin listesi
+SELECT  pr.name                                   AS rol,
+        pe.state_desc                             AS izin_turu,
+        pe.permission_name                        AS yetki,
+        ISNULL(OBJECT_NAME(pe.major_id), pe.class_desc) AS nesne,
+        ISNULL(c.name, N'')                       AS sutun
+FROM sys.database_permissions pe
+JOIN sys.database_principals  pr ON pr.principal_id = pe.grantee_principal_id
+LEFT JOIN sys.columns c ON c.object_id = pe.major_id AND c.column_id = pe.minor_id AND pe.class = 1
+WHERE pr.name LIKE N'rol[_]%'
+ORDER BY rol, nesne, izin_turu, yetki;
+GO
+
+-- 12.8 Yetki sınamaları (EXECUTE AS ile ilgili kullanıcının yerine geçilir)
+EXECUTE AS USER = N'usr_rapor';
+BEGIN TRY
+    SELECT TOP (3) yil, ay, paket_adi, toplam_tutar FROM dbo.vw_AylikGelir ORDER BY yil DESC, ay DESC;
+    PRINT N'GÜVENLİK 1 OK  -> usr_rapor gelir görünümünü okuyabildi.';
+END TRY
+BEGIN CATCH
+    PRINT N'GÜVENLİK 1 BAŞARISIZ -> ' + ERROR_MESSAGE();
+END CATCH;
+BEGIN TRY
+    SELECT TOP (1) ad, soyad, tc_no FROM dbo.UYE;
+    PRINT N'GÜVENLİK 2 BAŞARISIZ: usr_rapor üye tablosunu okudu!';
+END TRY
+BEGIN CATCH
+    PRINT N'GÜVENLİK 2 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+REVERT;
+GO
+
+EXECUTE AS USER = N'usr_resepsiyon';
+BEGIN TRY
+    SELECT TOP (1) uye_id, ad, sifre_hash FROM dbo.UYE;
+    PRINT N'GÜVENLİK 3 BAŞARISIZ: resepsiyon parola özetini okudu!';
+END TRY
+BEGIN CATCH
+    PRINT N'GÜVENLİK 3 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+BEGIN TRY
+    DELETE FROM dbo.ODEME WHERE odeme_id = 1;
+    PRINT N'GÜVENLİK 4 BAŞARISIZ: resepsiyon ödeme sildi!';
+END TRY
+BEGIN CATCH
+    PRINT N'GÜVENLİK 4 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+-- Resepsiyon UYELIK/ODEME tablolarına doğrudan yazamaz ama saklı yordamla satış yapabilir
+-- (sahiplik zinciri). Örnek veriyi değiştirmemek için satış geri alınır.
+BEGIN TRANSACTION;
+BEGIN TRY
+    EXEC dbo.sp_UyelikSatinAl @uye_id = 12, @paket_id = 2, @odeme_yontemi = N'Nakit';
+    PRINT N'GÜVENLİK 5 OK  -> usr_resepsiyon satışı sp_UyelikSatinAl ile yapabildi. (geri alındı)';
+END TRY
+BEGIN CATCH
+    PRINT N'GÜVENLİK 5 BAŞARISIZ -> ' + ERROR_MESSAGE();
+END CATCH;
+IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+REVERT;
+GO
+
+/* =====================================================================
+   13. İŞLEM YÖNETİMİ (BEGIN TRAN / COMMIT / ROLLBACK)
+   Ders değiştirme iki adımdır: eski seans kaydı iptal edilir, yeni seansa
+   kayıt eklenir. İki adım birlikte başarılı olmalı ya da hiçbiri kalmamalıdır.
+   ===================================================================== */
+
+-- 13.1 BAŞARILI İŞLEM: Zeynep (uye_id = 4) Perşembe Yoga'dan (program 9) Çarşamba Zumba'ya (program 7) geçiyor
+BEGIN TRY
+    BEGIN TRANSACTION;
+        UPDATE dbo.DERS_KAYIT SET durum = N'Iptal'
+        WHERE program_id = 9 AND uye_id = 4 AND durum = N'Aktif';
+
+        INSERT INTO dbo.DERS_KAYIT (program_id, uye_id) VALUES (7, 4);
+    COMMIT TRANSACTION;
+    PRINT N'İŞLEM 1 OK  -> COMMIT: ders değişikliği kaydedildi.';
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    PRINT N'İŞLEM 1 BAŞARISIZ -> ' + ERROR_MESSAGE();
+END CATCH;
+
+SELECT k.program_id, d.ders_adi, p.gun_adi, k.durum
+FROM dbo.DERS_KAYIT k
+JOIN dbo.DERS_PROGRAMI p ON p.program_id = k.program_id
+JOIN dbo.DERS d ON d.ders_id = p.ders_id
+WHERE k.uye_id = 4 AND k.program_id IN (7, 9);
+GO
+
+-- 13.2 GERİ ALINAN İŞLEM: Deniz (uye_id = 10) Çarşamba CrossFit'ten (program 6) kontenjanı DOLU
+--      Reformer Pilates'e (program 5) geçmek istiyor. İkinci adım tetikleyiciye takılır,
+--      ROLLBACK ile birinci adım (iptal) da geri alınır; Deniz CrossFit kaydını kaybetmez.
+BEGIN TRY
+    BEGIN TRANSACTION;
+        UPDATE dbo.DERS_KAYIT SET durum = N'Iptal'
+        WHERE program_id = 6 AND uye_id = 10 AND durum = N'Aktif';
+
+        INSERT INTO dbo.DERS_KAYIT (program_id, uye_id) VALUES (5, 10);
+    COMMIT TRANSACTION;
+    PRINT N'İŞLEM 2 BAŞARISIZ: dolu derse kayıt yapıldı!';
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    PRINT N'İŞLEM 2 OK  -> ROLLBACK: Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+
+SELECT k.program_id, d.ders_adi, p.gun_adi, k.durum
+FROM dbo.DERS_KAYIT k
+JOIN dbo.DERS_PROGRAMI p ON p.program_id = k.program_id
+JOIN dbo.DERS d ON d.ders_id = p.ders_id
+WHERE k.uye_id = 10 AND k.program_id IN (5, 6);
+GO
+
+/* =====================================================================
+   14. YEDEKLEME VE GERİ YÜKLEME (BACKUP / RESTORE)
+   Yedek dosyası sunucunun varsayılan yedekleme klasörüne yazılır
+   (Windows: ...\MSSQL\Backup, Linux/Docker: /var/opt/mssql/data).
+   Geri yükleme, çalışan veritabanını bozmamak için SporSalonuDB_Geri
+   adıyla yapılır ve iki veritabanındaki kayıt sayıları karşılaştırılır.
+   ===================================================================== */
+USE master;
+GO
+
+BEGIN TRY
+    -- 14.1 Tam yedek
+    BACKUP DATABASE SporSalonuDB
+        TO DISK = N'SporSalonuDB.bak'
+        WITH INIT, FORMAT, CHECKSUM, NAME = N'SporSalonuDB - tam yedek';
+
+    -- 14.2 Yedek dosyasının okunabilirliğini doğrula
+    RESTORE VERIFYONLY FROM DISK = N'SporSalonuDB.bak' WITH CHECKSUM;
+
+    -- 14.3 Yedeği yeni bir veritabanı olarak geri yükle (dosya yolları sunucudan okunur)
+    DECLARE @veri NVARCHAR(400) = CAST(SERVERPROPERTY('InstanceDefaultDataPath') AS NVARCHAR(400)),
+            @log  NVARCHAR(400) = CAST(SERVERPROPERTY('InstanceDefaultLogPath')  AS NVARCHAR(400)),
+            @mdf  SYSNAME, @ldf SYSNAME, @sql NVARCHAR(MAX);
+
+    SELECT @mdf = name FROM SporSalonuDB.sys.database_files WHERE type = 0;
+    SELECT @ldf = name FROM SporSalonuDB.sys.database_files WHERE type = 1;
+
+    IF DB_ID(N'SporSalonuDB_Geri') IS NOT NULL
+    BEGIN
+        ALTER DATABASE SporSalonuDB_Geri SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+        DROP DATABASE SporSalonuDB_Geri;
+    END;
+
+    SET @sql = N'RESTORE DATABASE SporSalonuDB_Geri FROM DISK = N''SporSalonuDB.bak'' WITH '
+             + N'MOVE N''' + @mdf + N''' TO N''' + @veri + N'SporSalonuDB_Geri.mdf'', '
+             + N'MOVE N''' + @ldf + N''' TO N''' + @log  + N'SporSalonuDB_Geri_log.ldf'', '
+             + N'REPLACE, RECOVERY;';
+    EXEC (@sql);
+
+    PRINT N'YEDEK OK  -> SporSalonuDB yedeklendi ve SporSalonuDB_Geri olarak geri yüklendi.';
+END TRY
+BEGIN CATCH
+    PRINT N'YEDEK UYARI -> Bu sunucuda yedekleme yapılamadı: ' + ERROR_MESSAGE();
+END CATCH;
+GO
+
+-- 14.4 Geri yüklenen veritabanının asıl veritabanıyla aynı olduğunun kontrolü
+IF DB_ID(N'SporSalonuDB_Geri') IS NOT NULL
+    SELECT  t.tablo,
+            t.asil_kayit,
+            t.yedek_kayit,
+            CASE WHEN t.asil_kayit = t.yedek_kayit THEN N'AYNI' ELSE N'FARKLI' END AS sonuc
+    FROM (
+        SELECT N'UYE' AS tablo, (SELECT COUNT(*) FROM SporSalonuDB.dbo.UYE) AS asil_kayit,
+               (SELECT COUNT(*) FROM SporSalonuDB_Geri.dbo.UYE) AS yedek_kayit
+        UNION ALL SELECT N'UYELIK', (SELECT COUNT(*) FROM SporSalonuDB.dbo.UYELIK),
+               (SELECT COUNT(*) FROM SporSalonuDB_Geri.dbo.UYELIK)
+        UNION ALL SELECT N'ODEME', (SELECT COUNT(*) FROM SporSalonuDB.dbo.ODEME),
+               (SELECT COUNT(*) FROM SporSalonuDB_Geri.dbo.ODEME)
+        UNION ALL SELECT N'DERS_KAYIT', (SELECT COUNT(*) FROM SporSalonuDB.dbo.DERS_KAYIT),
+               (SELECT COUNT(*) FROM SporSalonuDB_Geri.dbo.DERS_KAYIT)
+        UNION ALL SELECT N'SALON_GIRIS', (SELECT COUNT(*) FROM SporSalonuDB.dbo.SALON_GIRIS),
+               (SELECT COUNT(*) FROM SporSalonuDB_Geri.dbo.SALON_GIRIS)
+    ) t;
+GO
+
+/* 14.5 Asıl veritabanını yedekten geri yükleme (veri kaybı sonrası kullanılacak komutlar).
+   Çalışan uygulama bağlantılarını keseceği için açıklama satırı olarak bırakılmıştır.
+
+USE master;
+ALTER DATABASE SporSalonuDB SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+RESTORE DATABASE SporSalonuDB FROM DISK = N'SporSalonuDB.bak' WITH REPLACE, RECOVERY;
+ALTER DATABASE SporSalonuDB SET MULTI_USER;
+*/
+
+USE SporSalonuDB;
+GO
+
+-- Tablolardaki kayıt sayıları (rapor Tablo 3.1)
+SELECT N'UYELIK_PAKETI' AS tablo, COUNT(*) AS kayit_sayisi FROM dbo.UYELIK_PAKETI
+UNION ALL SELECT N'UYE',           COUNT(*) FROM dbo.UYE
+UNION ALL SELECT N'UYELIK',        COUNT(*) FROM dbo.UYELIK
+UNION ALL SELECT N'ODEME',         COUNT(*) FROM dbo.ODEME
+UNION ALL SELECT N'ANTRENOR',      COUNT(*) FROM dbo.ANTRENOR
+UNION ALL SELECT N'DERS',          COUNT(*) FROM dbo.DERS
+UNION ALL SELECT N'DERS_PROGRAMI', COUNT(*) FROM dbo.DERS_PROGRAMI
+UNION ALL SELECT N'DERS_KAYIT',    COUNT(*) FROM dbo.DERS_KAYIT
+UNION ALL SELECT N'SALON_GIRIS',   COUNT(*) FROM dbo.SALON_GIRIS
+UNION ALL SELECT N'OLCUM_KAYDI',   COUNT(*) FROM dbo.OLCUM_KAYDI
+UNION ALL SELECT N'YONETICI',      COUNT(*) FROM dbo.YONETICI;
+
+PRINT N'SporSalonuDB betiği tamamlandı.';
 GO
