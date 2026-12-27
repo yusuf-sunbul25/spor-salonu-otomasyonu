@@ -1007,6 +1007,109 @@ BEGIN CATCH
 END CATCH;
 GO
 
+/* 9.1 KISIT SINAMALARI: her satır bir kısıtı bozmaya çalışır ve reddedilmelidir. */
+SET LANGUAGE Turkish;
+GO
+DECLARE @h VARCHAR(100) = '$2a$12$QW8XBCYQURfhS3O633N.eeqT13Gm/KZaMv6EnIVc.pSpu9ciNMPnm';
+-- KISIT 1: UQ_UYE_tc: aynı TC kimlik no ile ikinci üye
+BEGIN TRY
+    INSERT INTO dbo.UYE (ad, soyad, tc_no, email, sifre_hash) VALUES (N'Test', N'Üye', '12345678901', N'test1@ornek.com', @h);
+    PRINT N'KISIT 1 BAŞARISIZ: kayıt kabul edildi!';
+END TRY
+BEGIN CATCH
+    PRINT N'KISIT 1 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+-- KISIT 2: CK_UYE_tc: 11 haneli olmayan TC kimlik no
+BEGIN TRY
+    INSERT INTO dbo.UYE (ad, soyad, tc_no, email, sifre_hash) VALUES (N'Test', N'Üye', '1234', N'test2@ornek.com', @h);
+    PRINT N'KISIT 2 BAŞARISIZ: kayıt kabul edildi!';
+END TRY
+BEGIN CATCH
+    PRINT N'KISIT 2 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+-- KISIT 3: CK_UYE_email: geçersiz e-posta
+BEGIN TRY
+    INSERT INTO dbo.UYE (ad, soyad, tc_no, email, sifre_hash) VALUES (N'Test', N'Üye', '19999999991', N'eposta-yok', @h);
+    PRINT N'KISIT 3 BAŞARISIZ: kayıt kabul edildi!';
+END TRY
+BEGIN CATCH
+    PRINT N'KISIT 3 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+-- KISIT 4: CK_UYELIK_tarih: bitiş başlangıçtan önce
+BEGIN TRY
+    INSERT INTO dbo.UYELIK (uye_id, paket_id, baslangic_tarihi, bitis_tarihi) VALUES (1, 2, '2026-12-01', '2026-11-01');
+    PRINT N'KISIT 4 BAŞARISIZ: kayıt kabul edildi!';
+END TRY
+BEGIN CATCH
+    PRINT N'KISIT 4 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+-- KISIT 5: FK_UYELIK_PAKET: olmayan pakete üyelik
+BEGIN TRY
+    INSERT INTO dbo.UYELIK (uye_id, paket_id, baslangic_tarihi, bitis_tarihi) VALUES (1, 99, '2026-12-01', '2026-12-31');
+    PRINT N'KISIT 5 BAŞARISIZ: kayıt kabul edildi!';
+END TRY
+BEGIN CATCH
+    PRINT N'KISIT 5 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+-- KISIT 6: CK_ODEME_tutar: sıfır / eksi tutar
+BEGIN TRY
+    INSERT INTO dbo.ODEME (uye_id, uyelik_id, tutar, odeme_yontemi) VALUES (1, 2, -500, N'Nakit');
+    PRINT N'KISIT 6 BAŞARISIZ: kayıt kabul edildi!';
+END TRY
+BEGIN CATCH
+    PRINT N'KISIT 6 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+-- KISIT 7: CK_ODEME_yontem: tanımsız ödeme yöntemi
+BEGIN TRY
+    INSERT INTO dbo.ODEME (uye_id, uyelik_id, tutar, odeme_yontemi) VALUES (1, 2, 500, N'Kripto');
+    PRINT N'KISIT 7 BAŞARISIZ: kayıt kabul edildi!';
+END TRY
+BEGIN CATCH
+    PRINT N'KISIT 7 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+-- KISIT 8: FK_ODEME_UYELIK: başka üyenin üyeliğine ödeme
+BEGIN TRY
+    INSERT INTO dbo.ODEME (uye_id, uyelik_id, tutar, odeme_yontemi) VALUES (2, 2, 500, N'Nakit');
+    PRINT N'KISIT 8 BAŞARISIZ: kayıt kabul edildi!';
+END TRY
+BEGIN CATCH
+    PRINT N'KISIT 8 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+-- KISIT 9: CK_PROGRAM_gun: geçersiz gün adı
+BEGIN TRY
+    INSERT INTO dbo.DERS_PROGRAMI (ders_id, antrenor_id, salon_bolumu, gun_adi, baslangic_saati, bitis_saati, kontenjan) VALUES (1, 1, N'Stüdyo B', N'Bayram', '10:00', '11:00', 10);
+    PRINT N'KISIT 9 BAŞARISIZ: kayıt kabul edildi!';
+END TRY
+BEGIN CATCH
+    PRINT N'KISIT 9 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+-- KISIT 10: UQ_PROGRAM_antrenor_zaman: antrenör aynı saatte iki derste
+BEGIN TRY
+    INSERT INTO dbo.DERS_PROGRAMI (ders_id, antrenor_id, salon_bolumu, gun_adi, baslangic_saati, bitis_saati, kontenjan) VALUES (5, 1, N'Stüdyo B', N'Pazartesi', '18:00', '19:00', 10);
+    PRINT N'KISIT 10 BAŞARISIZ: kayıt kabul edildi!';
+END TRY
+BEGIN CATCH
+    PRINT N'KISIT 10 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+-- KISIT 11: UQ_KAYIT_program_uye: aynı derse ikinci kayıt
+BEGIN TRY
+    INSERT INTO dbo.DERS_KAYIT (program_id, uye_id) VALUES (1, 1);
+    PRINT N'KISIT 11 BAŞARISIZ: kayıt kabul edildi!';
+END TRY
+BEGIN CATCH
+    PRINT N'KISIT 11 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+-- KISIT 12: CK_OLCUM_kilo: gerçek dışı kilo değeri
+BEGIN TRY
+    INSERT INTO dbo.OLCUM_KAYDI (uye_id, kilo_kg, boy_cm) VALUES (1, 5, 178);
+    PRINT N'KISIT 12 BAŞARISIZ: kayıt kabul edildi!';
+END TRY
+BEGIN CATCH
+    PRINT N'KISIT 12 OK  -> Hata ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
+END CATCH;
+SET LANGUAGE us_english;
+GO
+
 /* =====================================================================
    10. VERİ İŞLEME ÖRNEKLERİ (UPDATE / DELETE)
    Her örnekte önce kaydın durumu, sonra işlem, sonra yeni durum listelenir.
