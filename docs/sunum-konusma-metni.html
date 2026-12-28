@@ -1,0 +1,112 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>Sunum Konuşma Metni – Spor Salonu Otomasyonu</title><style>
+@page{size:A4;margin:16mm 15mm}
+body{font-family:Calibri,'Segoe UI',Arial,sans-serif;font-size:12.5pt;color:#1d2733;line-height:1.5;max-width:820px;margin:24px auto;padding:0 16px}
+h1{font-size:22pt;margin:0 0 4px;color:#14506b} .alt{color:#5a6b78;margin:0 0 18px}
+.genel{background:#eef5f8;border-radius:8px;padding:10px 18px;margin-bottom:22px} .genel li{margin:4px 0}
+.slayt{border:1px solid #c9d6de;border-radius:8px;padding:12px 18px 8px;margin:0 0 16px;break-inside:avoid}
+.ust{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid #e1e8ec;padding-bottom:6px;margin-bottom:8px}
+.no{background:#2f8fb5;color:#fff;border-radius:6px;padding:1px 9px;font-weight:700}
+.bas{font-weight:700;font-size:14pt} .kim{margin-left:auto;color:#14506b;font-weight:600} .sure{color:#5a6b78}
+.slayt p{margin:6px 0} .dikkat{color:#8a5a00;background:#fff6e0;border-radius:6px;padding:6px 10px;font-size:11pt;margin:8px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:11pt;margin:6px 0 8px} td,th{border:1px solid #c9d6de;padding:5px 8px;vertical-align:top;text-align:left} th{background:#e6eff4}
+td.s{font-style:italic}
+</style></head><body>
+<h1>Sunum Konuşma Metni</h1><p class="alt">Spor Salonu Otomasyonu · BMU1211 Veritabanı ve Yönetimi · Her slaytta ne söyleneceği, kimin anlatacağı ve süresi</p>
+<div class="genel"><b>Genel kurallar</b><ul><li>Toplam süre gösterimle birlikte yaklaşık 15 dakika: Yusuf 1–7. slaytlar (~6 dk), Bedirhan 8–15. slaytlar (~9 dk, gösterim dâhil).</li><li>Slaytı okumayın; buradaki metni birkaç kez yüksek sesle çalışıp kendi cümlelerinizle anlatın. Hocaya ve sınıfa bakın.</li><li>Sunumdan önce: Docker’daki SQL Server açık mı, Azure Data Studio bağlı mı, SporSalonuDB.sql bir kez çalıştırılmış mı kontrol edin. Yazı boyutunu büyütün (Cmd ve + tuşu).</li><li>Bir adımda beklenmeyen hata olursa panik yapmayın: “Betiği yeniden çalıştırıp devam ediyorum” deyin, SporSalonuDB.sql’i F5 ile yeniden çalıştırın.</li><li>Bilmediğiniz bir soru gelirse uydurmayın: “Raporda şu bölümde var, açıp göstereyim” deyin. Olası sorular ve cevapları docs/sunum-rehberi.html dosyasında.</li></ul></div>
+<div class="slayt"><div class="ust"><span class="no">1</span><span class="bas">Spor Salonu Otomasyonu (başlık)</span><span class="kim">Yusuf SÜNBÜL</span><span class="sure">· 30 sn</span></div>
+<p>Hocam merhaba. Ben Yusuf Sünbül, arkadaşım Bedirhan Pesci. Dönem projemiz Spor Salonu Otomasyonu.</p>
+<p>Bir spor salonunun üyelik, ödeme, ders programı ve turnike girişlerini Microsoft SQL Server üzerinde tek bir ilişkisel veritabanında topladık; veritabanımızın adı SporSalonuDB.</p>
+<p>Sunumun ilk kısmında problemi ve tasarımı ben anlatacağım; uygulamayı, canlı gösterimi ve sonucu Bedirhan anlatacak.</p>
+<div class="dikkat">Dikkat: Ayakta, hocaya dönük durun; slayta bakarak okumayın.</div>
+</div>
+<div class="slayt"><div class="ust"><span class="no">2</span><span class="bas">Sunum Akışı</span><span class="kim">Yusuf SÜNBÜL</span><span class="sure">· 15 sn</span></div>
+<p>Önce problemi ve amacımızı, sonra gereksinimleri ve iş kurallarını anlatacağız. Ardından E-R diyagramı, ilişkisel şema ve normalizasyon; sonra tablolar, sorgular, tetikleyiciler ve güvenlik.</p>
+<p>En sonda veritabanını canlı çalıştırıp göstereceğiz, görev dağılımını ve sonucu anlatacağız.</p>
+<div class="dikkat">Dikkat: Maddeleri tek tek okumayın; tek cümlede geçin.</div>
+</div>
+<div class="slayt"><div class="ust"><span class="no">3</span><span class="bas">Problem ve Projenin Amacı</span><span class="kim">Yusuf SÜNBÜL</span><span class="sure">· 1 dk</span></div>
+<p>Küçük ve orta ölçekli salonlarda bu bilgiler genellikle defterde ya da Excel’de tutuluyor. Bunun üç somut sonucu var: üyeliği bitmiş biri turnikeden geçebiliyor, on iki kişilik derse fazladan kayıt yapılabiliyor, ay sonunda gelir elle hesaplanıyor.</p>
+<p>Amacımız bütün bu bilgileri tek bir veritabanında tutmak ve kuralları uygulamaya bırakmadan veritabanının içinde sağlamak. Yani kurallar kısıt, tetikleyici ve saklı yordamla zorlanıyor; uygulama yanlış yazılsa bile hatalı veri tabloya giremiyor.</p>
+<p>Sistemi yönetici, resepsiyon, antrenör ve raporlama personeli kullanıyor; her birine ayrı bir veritabanı rolü verdik. Bunu ileride güvenlik kısmında göstereceğiz.</p>
+<p>Veritabanını kullanan bir web arayüzü ve API de geliştirdik, ama puanlanan kısım veritabanı olduğu için onları kapsam dışında tuttuk.</p>
+<div class="dikkat">Dikkat: “Kurallar veritabanının içinde” cümlesi sunumun ana fikri; vurgulayın.</div>
+</div>
+<div class="slayt"><div class="ust"><span class="no">4</span><span class="bas">Gereksinimler ve İş Kuralları</span><span class="kim">Yusuf SÜNBÜL</span><span class="sure">· 1 dk</span></div>
+<p>Raporda on dört işlevsel gereksinim ve on beş iş kuralı var; burada en önemlilerini seçtik.</p>
+<p>Örneğin G3: paket satıldığında üyelik ve ödeme birlikte oluşmalı; biri başarısız olursa hiçbiri kalmamalı. Bunu transaction içeren bir saklı yordamla sağladık.</p>
+<p>G4 ve İK1: geçerli üyeliği olmayan üye salona giremez. Bunu bir tetikleyiciyle sağladık, birazdan canlı göstereceğiz. İK4: bir dersin kontenjanı aşılamaz; o da tetikleyiciyle.</p>
+<p>İK9 bizim için ilginç bir kuraldı: ödemenin üyesi, ödendiği üyeliğin üyesiyle aynı olmalı. Bunu bileşik yabancı anahtarla çözdük. İK10: bir antrenör aynı gün aynı saatte iki derse verilemez; bu da UNIQUE kısıtı.</p>
+<p>Görüldüğü gibi sağ sütunda her kuralın yanında hangi veritabanı nesnesiyle sağlandığı yazıyor.</p>
+<div class="dikkat">Dikkat: Hoca “bu kural nerede?” derse: rapordaki Tablo 1.3 hepsini listeliyor.</div>
+</div>
+<div class="slayt"><div class="ust"><span class="no">5</span><span class="bas">E-R Diyagramı – 1</span><span class="kim">Yusuf SÜNBÜL</span><span class="sure">· 1 dk</span></div>
+<p>Diyagramı Chen gösterimiyle çizdik; okunaklı olsun diye iki parçaya böldük. Dikdörtgenler varlık, eşkenar dörtgenler ilişki, ovaller nitelik; altı çizili olanlar anahtar nitelik.</p>
+<p>Merkezde UYE var. Bir üyenin birden çok üyeliği olabilir: geçmiş, güncel ya da ileri tarihli yenileme. Bu yüzden UYE ile UYELIK arasında bire-çok ilişki var. Her üyelik bir paketten oluşturulur; bir üyeliğin birden çok ödemesi olabilir, örneğin iade.</p>
+<p>OLCUM_KAYDI’nı zayıf varlık olarak çizdik, çünkü üyesi olmadan bir anlamı yok; çift dikdörtgen ve çift çizgili tanımlayıcı ilişkiyle gösterdik. Çift çizgiler tam katılımı gösteriyor; örneğin her üyelik mutlaka bir üyeye ait.</p>
+<p>Kesikli ovaller türetilmiş nitelikler: yaş, kalan gün, vücut kitle indeksi. Bunları tabloda saklamıyoruz, sorguda hesaplıyoruz.</p>
+<div class="dikkat">Dikkat: Diyagramda gösterirken eliniz ya da imleçle UYE → UYELIK → ODEME yolunu izleyin.</div>
+</div>
+<div class="slayt"><div class="ust"><span class="no">6</span><span class="bas">E-R Diyagramı – 2</span><span class="kim">Yusuf SÜNBÜL</span><span class="sure">· 45 sn</span></div>
+<p>İkinci parçada çoka-çok ilişkimiz var: bir üye birçok derse, bir derse de birçok üye kaydolabilir. İlişkinin kendine ait nitelikleri var, kayıt tarihi ve durum. Bu yüzden tabloya dönüştürürken DERS_KAYIT ara tablosu oluştu.</p>
+<p>Ders ile ders programını ayırdık: DERS dersin kendisi, örneğin Pilates; DERS_PROGRAMI ise haftalık seans, yani hangi gün, saat, salon ve antrenör. Bir dersin birçok seansı, bir antrenörün de birçok seansı olabiliyor.</p>
+<p>YONETICI ise personelin oturum hesaplarını tutan bağımsız bir varlık.</p>
+<div class="dikkat">Dikkat: Hocanın en sık sorduğu soru: “N-M ilişkiyi nasıl çözdünüz?” Cevap: ara tablo DERS_KAYIT, iki yabancı anahtar ve (program_id, uye_id) üzerinde UNIQUE.</div>
+</div>
+<div class="slayt"><div class="ust"><span class="no">7</span><span class="bas">İlişkisel Şema ve Normalizasyon</span><span class="kim">Yusuf SÜNBÜL</span><span class="sure">· 1 dk 15 sn</span></div>
+<p>E-R diyagramını tablolara dönüştürünce on bir tablo çıktı. Bire-çok ilişkilerde yabancı anahtar “çok” tarafına geçti; çoka-çok ilişki ara tabloya dönüştü.</p>
+<p>Tablolar üçüncü normal formda. Bütün sütunlar atomik, yani 1NF. Birincil anahtarlar tek sütun olduğu için kısmi bağımlılık yok, yani 2NF. Anahtar olmayan bir sütunun başka bir anahtar olmayan sütuna bağlı olduğu durum da yok, yani 3NF.</p>
+<p>Tasarım sırasında bir tabloyu böldük: ilk taslakta DERS tablosunda gün, saat ve antrenör adı da vardı. Aynı ders haftada üç kez verilince ders adı ve açıklaması üç kez tekrar ediyordu. Bunu DERS ve DERS_PROGRAMI olarak ayırdık.</p>
+<p>Bilinçli bir istisnamız var: ODEME tablosundaki uye_id aslında üyelikten de bulunabilir. Tutarsızlık olmasın diye bunu bileşik yabancı anahtarla UYELIK tablosuna bağladık; başka bir üyenin üyeliğine ödeme yazılamıyor.</p>
+<p>Kalan gün, doluluk, gelir ve yaş gibi hesaplanabilen değerleri ise saklamadık.</p>
+<p>Şimdi sözü Bedirhan’a bırakıyorum.</p>
+<div class="dikkat">Dikkat: Bu slayttan sonra sözü Bedirhan’a devredin; yer değiştirirken sessiz kalmayın.</div>
+</div>
+<div class="slayt"><div class="ust"><span class="no">8</span><span class="bas">SQL Server Veritabanı Diyagramı</span><span class="kim">Bedirhan PESCİ</span><span class="sure">· 30 sn</span></div>
+<p>Teşekkürler Yusuf. Bu diyagram, betik çalıştırıldıktan sonra veritabanındaki gerçek tabloları ve yabancı anahtarları gösteriyor.</p>
+<p>On bir tablo ve on bir yabancı anahtar var; çizgilerin çatallı ucu ilişkinin “çok” tarafı. Gördüğünüz gibi Yusuf’un anlattığı E-R diyagramı ve şemayla birebir aynı.</p>
+<div class="dikkat">Dikkat: Diyagramı veritabanının kendi kataloğundan çizdik; hoca SSMS diyagramı sorarsa canlı gösterimde tabloların ilişkilerini açıp gösterin.</div>
+</div>
+<div class="slayt"><div class="ust"><span class="no">9</span><span class="bas">Veritabanı Özeti</span><span class="kim">Bedirhan PESCİ</span><span class="sure">· 45 sn</span></div>
+<p>Kısaca rakamlarla: on bir tablo ve toplam iki yüz dokuz kayıt var. Her tabloda en az on, paket ve ders gibi tanım tablolarında altı kayıt var. Bütün kişi bilgileri hayalî, parolalar BCrypt özeti olarak saklanıyor.</p>
+<p>On iki sorgu yazdık: yedisi çok tablolu birleştirme, ikisi LEFT JOIN; altısı gruplamalı, üçü HAVING’li; üçü alt sorgulu.</p>
+<p>Altı görünüm, on iki indeks, üç saklı yordam, iki fonksiyon, iki tetikleyici, üç rol ve üç kullanıcı var. Kısıtların hepsine anlamlı isim verdik: on bir PK, on bir FK, on UNIQUE, yirmi beş CHECK, on altı DEFAULT.</p>
+<div class="dikkat">Dikkat: Rakamlar raporla aynı; ezberlemeniz gereken: 11 tablo, 209 kayıt, 12 sorgu.</div>
+</div>
+<div class="slayt"><div class="ust"><span class="no">10</span><span class="bas">Örnek Sorgu ve Sonucu (S4)</span><span class="kim">Bedirhan PESCİ</span><span class="sure">· 1 dk</span></div>
+<p>Örnek olarak S4’ü seçtik: toplam geliri on bin lira ve üzeri olan paketler.</p>
+<p>Ödeme, üyelik ve paket tablolarını birleştiriyoruz ve yalnızca tamamlanan ödemeleri alıyoruz; böylece iade edilen ödeme gelire katılmıyor. Pakete göre gruplayıp HAVING ile toplamı on binin altında kalanları eliyoruz.</p>
+<p>Burada WHERE değil HAVING kullanmamızın nedeni şu: WHERE gruplamadan önce çalışır, toplam üzerinden süzme yapamaz; HAVING ise gruplamadan sonra çalışır.</p>
+<p>Sonuca bakınca 3 aylık paket beş satış çarpı beş bin, yirmi beş bin lira; aylık standart yedi çarpı üç bin, yirmi bir bin lira. Öğrenci paketi beş bin lirada kaldığı için listede yok. Yani sonuç elle hesapla aynı.</p>
+<div class="dikkat">Dikkat: Hoca başka sorgu isterse: S2 (LEFT JOIN, seansı olmayan antrenörler 0 görünür) ve S7 (NOT EXISTS) en kolay anlatılanlar.</div>
+</div>
+<div class="slayt"><div class="ust"><span class="no">11</span><span class="bas">İş Kuralının Gerçekleştirilmesi</span><span class="kim">Bedirhan PESCİ</span><span class="sure">· 1 dk</span></div>
+<p>En önemli kuralımız: üyeliği bitmiş üye salona giremez. Bunu SALON_GIRIS tablosundaki AFTER INSERT tetikleyicisiyle sağladık.</p>
+<p>Tetikleyici eklenen satırlara, yani inserted tablosuna bakıyor. Giriş gününde geçerli ve aktif bir üyelik yoksa işlemi ROLLBACK ile geri alıyor ve THROW ile 50001 numaralı hatayı veriyor.</p>
+<p>EXISTS ile küme tabanlı yazdık, çünkü tek bir INSERT ile birden çok satır eklense de hepsini denetlemesi gerekiyor.</p>
+<p>Sağ tarafta denemesi var: üyeliği altmış gün önce bitmiş Oğuz’u girdirmeye çalıştık, SQL Server hatayı verdi ve kayıt oluşmadı. Aktif üye Ayşe ise girebildi.</p>
+<p>Aynı tetikleyici dondurulmuş hesabı ve çıkış yapmadan ikinci girişi de engelliyor; ikinci tetikleyicimiz de ders kontenjanını denetliyor.</p>
+<div class="dikkat">Dikkat: Hoca “tetikleyici neresi?” derse: betikte 5. bölüm, adı trg_SalonGiris_UyelikKontrol.</div>
+</div>
+<div class="slayt"><div class="ust"><span class="no">12</span><span class="bas">Canlı Gösterim</span><span class="kim">Bedirhan PESCİ</span><span class="sure">· 3–4 dk</span></div>
+<p>Şimdi bunları canlı gösterelim. (Azure Data Studio’ya geçin. Aşağıdaki adımları sırayla yapın; her adımda yazan cümleyi söyleyin.)</p>
+<table><tr><th>Adım</th><th>Ne yapılacak</th><th>Ne söylenecek</th></tr><tr><td><b>Hazırlık (sunumdan önce)</b></td><td>SporSalonuDB.sql dosyasını açıp baştan sona çalıştırın (F5), sonra CanliGosterim.sql dosyasını açık bırakın.</td><td class="s">Gösterim sırasında betiği yeniden çalıştırmanız gerekmez; Messages ekranını kaydırarak gösterebilirsiniz.</td></tr><tr><td><b>1. Betiğin sonucu</b></td><td>SporSalonuDB.sql sekmesinde Messages bölmesini kaydırın.</td><td class="s">“Betik boş sunucuda baştan sona hatasız çalışıyor. Gördüğünüz gibi TEST 1’den 9’a, KISIT 1’den 12’ye, güvenlik, işlem ve yedek testlerinin hepsi OK.”</td></tr><tr><td><b>2. Tablolar (ADIM 1)</b></td><td>CanliGosterim.sql içinde ADIM 1’i seçip çalıştırın.</td><td class="s">“On bir tablo ve kayıt sayıları; toplam iki yüz dokuz.”</td></tr><tr><td><b>3. Kalan gün (ADIM 2)</b></td><td>ADIM 2.</td><td class="s">“Kalan günü saklamıyoruz, fn_KalanGun fonksiyonuyla hesaplıyoruz. Emre’nin bu üyeliğinde birkaç gün kaldı ama yenileme yaptığı için toplamda doksan küsur günü var.”</td></tr><tr><td><b>4. HAVING (ADIM 3)</b></td><td>ADIM 3.</td><td class="s">“Slaytta gösterdiğimiz S4 sorgusu; sonuç aynı.”</td></tr><tr><td><b>5. Tetikleyici (ADIM 4)</b></td><td>ADIM 4.</td><td class="s">“Üyeliği bitmiş Oğuz salona girmeye çalışıyor; tetikleyici 50001 hatasıyla engelledi, kayıt oluşmadı.”</td></tr><tr><td><b>6. Saklı yordam (ADIM 5)</b></td><td>ADIM 5 bloğunun tamamını seçip çalıştırın.</td><td class="s">“Şimdi Oğuz’a sp_UyelikSatinAl ile paket satıyoruz; üyelik ve ödeme birlikte oluştu. Tekrar girmeyi deneyince bu kez kabul edildi. Sonda ROLLBACK yaptığımız için örnek veri bozulmadı.”</td></tr><tr><td><b>7. Kontenjan (ADIM 6)</b></td><td>ADIM 6.</td><td class="s">“Reformer Pilates seansının kontenjanı üç, üçü de dolu; dördüncü kayıt 50010 hatasıyla reddedildi.”</td></tr><tr><td><b>8. Parola (ADIM 7)</b></td><td>ADIM 7.</td><td class="s">“Düz metin parola yazmaya çalıştık; CHECK kısıtı yalnızca BCrypt özetini kabul ettiği için 547 hatası aldık.”</td></tr><tr><td><b>9. Yetki (ADIM 8)</b></td><td>ADIM 8 bloğunun tamamı.</td><td class="s">“Raporlama kullanıcısının yerine geçtik: gelir görünümünü okuyabiliyor, ama üye tablosunu okumak isteyince 229 yetki hatası aldı. REVERT ile kendi kullanıcımıza döndük.”</td></tr></table>
+<p>Gösterimi bitirince: “Gördüğünüz gibi kuralların hepsi veritabanının içinde çalışıyor. Şimdi görev dağılımına geçiyorum.”</p>
+</div>
+<div class="slayt"><div class="ust"><span class="no">13</span><span class="bas">Görev Dağılımı</span><span class="kim">İkisi</span><span class="sure">· 30 sn</span></div>
+<p>Yusuf: Ben gereksinimleri, E-R diyagramını ve normalizasyonu hazırladım; üye, paket, üyelik, ödeme ve salon girişi tablolarını, örnek veriyi, ilk altı sorguyu ve iki saklı yordamı yazdım.</p>
+<p>Bedirhan: Ben antrenör, ders, ders programı, ders kaydı, ölçüm ve yönetici tablolarını, iki tetikleyiciyi, fonksiyonları, son altı sorguyu, indeksleri, güvenlik, transaction ve yedekleme kısmını yaptım; sunumu hazırladım.</p>
+<div class="dikkat">Dikkat: Görev dağılımını gerçekte nasıl paylaştıysanız ona göre söyleyin; raporun 4. bölümüyle aynı olmalı.</div>
+</div>
+<div class="slayt"><div class="ust"><span class="no">14</span><span class="bas">Sonuç ve Değerlendirme</span><span class="kim">Bedirhan PESCİ</span><span class="sure">· 1 dk</span></div>
+<p>Sonuç olarak gereksinimlerin hepsini karşıladık. Betik boş bir sunucuda baştan sona hatasız çalışıyor; dokuz iş kuralı testi, on iki kısıt testi ve beş yetki testi beklenen sonucu veriyor.</p>
+<p>En çok zorlandığımız üç şey şunlardı. Birincisi saat dilimi: Docker’daki sunucu UTC saatiyle çalıştığı için gece dokuzdan sonra yapılan giriş ertesi güne yazılıyordu; Türkiye saatini döndüren fn_Simdi fonksiyonunu yazdık.</p>
+<p>İkincisi, ilk tasarımda başka bir üyenin üyeliğine ödeme yazılabiliyordu; bileşik yabancı anahtarla çözdük. Üçüncüsü, sabit tarihli örnek veri birkaç hafta sonra eskiyordu; tarihleri betiğin çalıştığı güne göre hesapladık.</p>
+<p>Geliştirme olarak şube tablosu, taksitli ödeme, değişiklikleri kaydeden bir denetim tetikleyicisi ve her gece çalışan bir bakım işi eklenebilir.</p>
+<div class="dikkat">Dikkat: Sorunlar kısmı hocaya projeyi sizin yaptığınızı gösterir; içtenlikle anlatın.</div>
+</div>
+<div class="slayt"><div class="ust"><span class="no">15</span><span class="bas">Yararlanılan Kaynaklar</span><span class="kim">Bedirhan PESCİ</span><span class="sure">· 20 sn</span></div>
+<p>Yararlandığımız kaynaklar bunlar: iki temel veritabanı kitabı, Microsoft’un Transact-SQL belgeleri ve ders notlarımız. Kullandığımız yapay zekâ araçlarını da açıkça yazdık; çıktıları betiği çalıştırarak kendimiz doğruladık.</p>
+<p>Dinlediğiniz için teşekkür ederiz. Sorularınız varsa alabiliriz.</p>
+<div class="dikkat">Dikkat: Soru gelirse önce kim o kısmı yaptıysa o cevaplasın.</div>
+</div>
+</body></html>
