@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SporSalonuDB çalışma kartı</title>
+<meta name="claude:search" content="Bir spor salonu veritabanı projesinin sunumuna hazırlık için etkileşimli çalışma sayfası. Tablolar arası ilişki haritası, INNER ve LEFT JOIN laboratuvarı, tetikleyici ve saklı yordam simülatörleri, satır satır açıklamalı SQL kodları ve konulara ayrılmış soru-cevap kartları içerir. Gök mavisi başlık bandı, beyaz zemin ve turuncu vurgularla sade bir spor raporu görünümündedir.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef6);--mut:light-dark(#4d5f73,#9fb2c6);--sky:#4fb3e8;--skyd:light-dark(#d9eef9,#13314a);--line:light-dark(#d6e2ec,#24384f);--card:light-dark(#f4f9fc,#102238);--or:#ff7a1a;--ord:light-dark(#c24f00,#ff9a4d);--ok:light-dark(#137a3c,#5fd38d);--code:light-dark(#f6f8fa,#0f1d30);--hi:light-dark(#fff1e5,#3a2410)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+.scroll{overflow-x:auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:700}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:600;margin-bottom:6px}
+h3{font-size:19px;font-weight:600;margin:0 0 8px}
+p{margin:0 0 10px;max-width:70ch}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+header.band{background:var(--sky);color:#10223a}
+header p{color:#10223a;font-size:17px;max-width:62ch}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin-top:22px}
+.nums div{background:rgba(255,255,255,.55);border-radius:10px;padding:10px 12px}
+.nums b{display:block;font:700 30px/1 Outfit,sans-serif}
+.nums span{font-size:13px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:6px max(5vw,16px)}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:9px 12px;border-radius:8px;font-weight:500;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--skyd)}
+section.band{border-bottom:1px solid var(--line)}
+section.alt{background:var(--card)}
+.lead{color:var(--mut);margin-bottom:18px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+#harita .grid2{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start}
+@media(max-width:860px){.grid2,#harita .grid2{grid-template-columns:minmax(0,1fr)}}
+button,select{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+button:hover{border-color:var(--sky)}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.pri{background:var(--or);border-color:var(--or);color:#1b0d00;font-weight:600}
+select{min-height:44px;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);width:100%}
+label{font-size:14px;color:var(--mut);display:block;margin:10px 0 4px}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chk{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;min-height:44px;margin:6px 0}
+.chk input{width:22px;height:22px}
+/* ER haritası */
+#map{width:100%;height:auto;display:block;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+#map .n rect{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+#map .n text{fill:var(--ink);font:600 14px Outfit,sans-serif}
+#map .n{cursor:pointer}
+#map .n.sel rect{fill:var(--sky);stroke:var(--sky)}#map .n.sel text{fill:#10223a}
+#map .n.rel rect{stroke:var(--or);stroke-width:2.5}
+#map .e line{stroke:var(--mut);stroke-width:1.5;opacity:.55}
+#map .e text{fill:var(--mut);font:600 13px Inter,sans-serif}
+#map .e.on line{stroke:var(--or);stroke-width:3;opacity:1}#map .e.on text{fill:var(--ord)}
+#map .n.mn rect{stroke-dasharray:5 3}
+.panel{background:var(--card);border-radius:12px;padding:16px 18px}
+section.alt .panel{background:var(--bg)}
+.cols{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.cols span{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:6px;background:var(--skyd)}
+.cols span.pk{background:var(--sky);color:#10223a;font-weight:600}
+.cols span.fk{outline:1.5px solid var(--or)}
+.rels{list-style:none;padding:0;margin:0}
+.rels li{padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.rels b{font-family:Outfit,sans-serif}
+.tag{display:inline-block;font:600 13px Inter,sans-serif;padding:1px 7px;border-radius:6px;background:var(--or);color:#1b0d00;margin-right:6px}
+details.chen{margin-top:16px}details.chen summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details.chen img{max-width:100%;background:#fff;border-radius:10px;margin-top:8px}
+/* JOIN */
+.jt{width:100%;border-collapse:collapse;font-size:15px}
+.jt th,.jt td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+.jt th{font-weight:600;color:var(--mut);font-size:13px}
+.jt td.null{color:var(--ord);font-style:italic}
+.jt tr.out td{opacity:.35;text-decoration:line-through}
+.say{font:600 17px Outfit,sans-serif;margin:12px 0 6px}
+/* kod */
+.code{background:var(--code);border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:560px}
+.code .l{display:grid;grid-template-columns:38px minmax(0,1fr);font:13.5px/1.6 "JetBrains Mono",monospace;cursor:default}
+.code .l i{font-style:normal;color:var(--mut);text-align:right;padding-right:10px;user-select:none}
+.code .l code{white-space:pre;overflow-wrap:normal;padding-right:12px}
+.code .l.n{cursor:pointer}.code .l.n i{color:var(--or);font-weight:600}
+.code .l.n:hover{background:var(--skyd)}
+.code .l.sel{background:var(--skyd)}
+.code .l.hi{background:var(--hi)}
+.kw{color:light-dark(#0b57d0,#7cb7ff);font-weight:600}.st{color:light-dark(#137a3c,#7fd69a)}.cm{color:var(--mut);font-style:italic}
+.note{min-height:74px;background:var(--hi);border-radius:10px;padding:12px 14px;margin:10px 0;font-size:15px}
+.copy{display:block;margin:0 0 8px auto;min-height:40px;padding:4px 12px;font-size:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+/* simülatör */
+.steps{list-style:none;padding:0;margin:12px 0}
+.steps li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.steps li b{font:700 16px Outfit,sans-serif;text-align:center}
+.steps .ok b{color:var(--ok)}.steps .no b{color:var(--ord)}.steps .skip{opacity:.4}
+.out{border-radius:10px;padding:12px 14px;font:14px/1.5 "JetBrains Mono",monospace;white-space:pre-wrap}
+.out.err{background:var(--hi);color:var(--ord)}.out.okk{background:light-dark(#e6f6ec,#10301e);color:var(--ok)}
+/* hata kodları */
+.codes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.codes div{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:15px}
+.codes b{font:700 22px Outfit,sans-serif;color:var(--ord);display:block}
+/* kartlar */
+.qbar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:8px 0 16px}
+.qbar div{height:100%;background:var(--ok);width:0}
+#sorular .grid2{align-items:start}.qlist{max-height:620px;overflow:auto;padding-right:6px}
+.qcard{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:22px;min-height:260px;display:flex;flex-direction:column}
+.qcard .k{font-size:13px;color:var(--mut)}
+.qcard .s{font:600 clamp(20px,2.6vw,26px)/1.2 Outfit,sans-serif;margin:8px 0 14px}
+.qcard .c{font-size:16px;border-top:1px solid var(--line);padding-top:12px;margin-bottom:14px}
+.qcard .row{margin-top:auto}
+.qlist details{border-top:1px solid var(--line);padding:4px 0}
+.qlist summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:500}
+.qlist summary .d{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
+.qlist summary .d.b{background:var(--ok)}
+.qlist p{margin:0 0 10px 18px}
+footer.band{color:var(--mut);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){.code .l{font-size:12.5px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+ <h1>SporSalonuDB çalışma kartı</h1>
+ <p>Sunumdan önce projeye hâkim olmak için: tabloların ilişkisini haritada gez, JOIN’i kendin çalıştır, tetikleyiciyi ve saklı yordamı adım adım izle, kodu satır satır oku, sonra soru kartlarıyla kendini sına.</p>
+ <div class="nums">
+  <div><b>11</b><span>tablo</span></div><div><b>209</b><span>kayıt</span></div><div><b>12</b><span>sorgu</span></div><div><b>6</b><span>görünüm</span></div><div><b>12</b><span>indeks</span></div><div><b>3</b><span>saklı yordam</span></div><div><b>2</b><span>fonksiyon</span></div><div><b>2</b><span>tetikleyici</span></div><div><b>3</b><span>rol / kullanıcı</span></div>
+ </div>
+</div></header>
+<nav><div class="scroll"><a href="#harita">İlişki haritası</a><a href="#join">JOIN</a><a href="#tetik">Tetikleyici</a><a href="#yordam">Saklı yordam</a><a href="#kod">Görünüm ve kodlar</a><a href="#hata">Hata kodları</a><a href="#sorular">Sorular</a></div></nav>
+
+<section class="band" id="harita"><div class="in">
+ <h2>Her şey UYE’nin etrafında döner</h2>
+ <p class="lead">Bir tabloya dokun: sütunları, anahtarları ve bağlandığı tablolar çıkar. 1 yazan taraf “bir”, N yazan taraf “çok” tarafıdır; yabancı anahtar her zaman N tarafındadır. Kesikli çerçeve çoka-çok ilişkinin ara tablosu.</p>
+ <div class="grid2">
+  <svg id="map" viewBox="0 0 1050 520" role="img" aria-label="Tablolar arası ilişki haritası"></svg>
+  <div class="panel" id="mapPanel"></div>
+ </div>
+ <details class="chen"><summary>Chen gösterimiyle E-R diyagramı (raporda Şekil 2.1 ve 2.2)</summary><img src="er_parca1.webp" alt="E-R diyagramı 1. parça: üyelik, ödeme, giriş, ölçüm" loading="lazy"><img src="er_parca2.webp" alt="E-R diyagramı 2. parça: ders programı ve ders kaydı" loading="lazy"></details>
+</div></section>
+
+<section class="band alt" id="join"><div class="in">
+ <h2>LEFT JOIN, eşleşmeyeni de getirir</h2>
+ <p class="lead">S2 sorgusunun gerçek verisi: antrenörler ve verdikleri seanslar. Birleştirme türünü ve WHERE koşulunu değiştir, sonucun nasıl değiştiğini gör.</p>
+ <div class="grid2">
+  <div>
+   <div class="row" role="group" aria-label="Birleştirme türü"><button id="jInner">INNER JOIN</button><button id="jLeft" class="on">LEFT JOIN</button></div>
+   <label class="chk"><input type="checkbox" id="jWhere" checked> WHERE a.aktif_mi = 1 (işten ayrılanı çıkar)</label>
+   <p class="say" id="jSay"></p>
+   <p id="jWhy"></p>
+   <div class="code" id="jCode" style="max-height:none"></div>
+  </div>
+  <div class="scroll"><table class="jt"><thead><tr><th>antrenor</th><th>aktif_mi</th><th>haftalik_seans</th><th>aktif_kayit</th></tr></thead><tbody id="jBody"></tbody></table></div>
+ </div>
+</div></section>
+
+<section class="band" id="tetik"><div class="in">
+ <h2>Tetikleyici, kuralı bozan girişi geri alır</h2>
+ <p class="lead">Bir üye seç ve turnikeden geçir. Tetikleyicinin dört kontrolü sırayla çalışır; hangisinde durduğu kodda turuncuyla işaretlenir.</p>
+ <div class="grid2">
+  <div>
+   <label for="tUye">Üye</label><select id="tUye"></select>
+   <label class="chk"><input type="checkbox" id="tIc"> Üye şu an salonda (bugün girdi, çıkış yapmadı)</label>
+   <label class="chk"><input type="checkbox" id="tGelecek"> Giriş zamanı yarın (gelecek tarihli kayıt)</label>
+   <div class="row"><button class="pri" id="tRun">INSERT INTO SALON_GIRIS çalıştır</button></div>
+   <ul class="steps" id="tSteps"></ul>
+   <div id="tOut"></div>
+  </div>
+  <div><div class="note" id="tNote">Koddaki turuncu numaralı satırlara dokun: o satırın ne yaptığı burada açıklanır.</div><div class="code" id="tCode"></div></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="yordam"><div class="in">
+ <h2>Saklı yordam, satışı tek işlemde yapar</h2>
+ <p class="lead">sp_UyelikSatinAl’ı çağır. Önce beş doğrulama yapılır; hepsi geçerse üyelik, ödeme ve gerekirse hesap güncellemesi tek transaction’da yazılır.</p>
+ <div class="grid2">
+  <div>
+   <label for="pUye">@uye_id</label><select id="pUye"></select>
+   <label for="pPaket">@paket_id</label><select id="pPaket"></select>
+   <label for="pYon">@odeme_yontemi</label><select id="pYon"><option>Kredi Karti</option><option>Nakit</option><option>Havale</option><option>Bitcoin</option></select>
+   <label for="pBas">@baslangic_tarihi</label><select id="pBas"><option value="">(boş bırak: yordam karar versin)</option><option value="bugun">bugün</option><option value="dun">dün</option></select>
+   <div class="row" style="margin-top:12px"><button class="pri" id="pRun">EXEC dbo.sp_UyelikSatinAl</button></div>
+   <ul class="steps" id="pSteps"></ul>
+   <div id="pOut"></div>
+  </div>
+  <div><div class="note" id="pNote">Koddaki turuncu numaralı satırlara dokun: o satırın ne yaptığı burada açıklanır.</div><div class="code" id="pCode"></div></div>
+ </div>
+</div></section>
+
+<section class="band" id="kod"><div class="in">
+ <h2>Kodu satır satır oku</h2>
+ <p class="lead">Turuncu numaralı satırların açıklaması var. Hoca “bu satır ne yapıyor?” diye sorduğunda söyleyeceğin cümle notta yazıyor.</p>
+ <div class="tabs" id="kTabs"></div>
+ <div class="grid2">
+  <div><button class="copy" id="kCopy">Kodu kopyala</button><div class="code" id="kCode"></div></div>
+  <div><div class="note" id="kNote"></div><div class="panel" id="kOzet"></div></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="hata"><div class="in">
+ <h2>Hata numarası, hangi kuralın çalıştığını söyler</h2>
+ <p class="lead">Canlı gösterimde göreceğin bütün hata numaraları.</p>
+ <div class="codes" id="codes"></div>
+</div></section>
+
+<section class="band" id="sorular"><div class="in">
+ <h2>Hocanın sorabileceği <span id="qN"></span> soru</h2>
+ <p class="lead">Kartı oku, cevabı içinden söyle, sonra aç. “Biliyorum” dediklerin bu tarayıcıda saklanır; “Tekrar” dediklerin yeniden karşına çıkar.</p>
+ <div class="row" id="qKonu"></div>
+ <div class="qbar"><div id="qBar"></div></div>
+ <p id="qSay" class="say"></p>
+ <div class="grid2">
+  <div class="qcard" id="qCard"></div>
+  <div class="qlist" id="qList"></div>
+ </div>
+</div></section>
+<footer class="band"><div class="in">Kodlar teslim edilen betikten (database/SporSalonuDB.sql) birebir alınmıştır. Sayılar ve örnekler betiğin çalıştırılmasıyla elde edilen gerçek sonuçlardır; tarihler betiğin çalıştığı güne göre değişir.</div></footer>
+
+<script>
+const DATA = {"kod": {"trg1": {"ad": "trg_SalonGiris_UyelikKontrol", "tur": "Tetikleyici", "kod": "CREATE OR ALTER TRIGGER dbo.trg_SalonGiris_UyelikKontrol\nON dbo.SALON_GIRIS\nAFTER INSERT\nAS\nBEGIN\n    SET NOCOUNT ON;\n    IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;\n\n    IF EXISTS (SELECT 1 FROM inserted WHERE giris_zamani > DATEADD(MINUTE, 5, dbo.fn_Simdi()))\n    BEGIN\n        ROLLBACK TRANSACTION;\n        THROW 50003, N'Gelecek tarihli salon girişi kaydedilemez.', 1;\n    END;\n\n    IF EXISTS (SELECT 1 FROM inserted i\n               JOIN dbo.UYE u ON u.uye_id = i.uye_id\n               WHERE u.durum <> N'Aktif')\n    BEGIN\n        ROLLBACK TRANSACTION;\n        THROW 50002, N'Erişim engellendi: Üye hesabı pasif veya dondurulmuş durumda.', 1;\n    END;\n\n    IF EXISTS (\n        SELECT 1\n        FROM inserted i\n        WHERE NOT EXISTS (\n            SELECT 1\n            FROM dbo.UYELIK m\n            WHERE m.uye_id = i.uye_id\n              AND m.aktif_mi = 1\n              AND m.baslangic_tarihi <= CAST(i.giris_zamani AS DATE)\n              AND m.bitis_tarihi     >= CAST(i.giris_zamani AS DATE)\n        )\n    )\n    BEGIN\n        ROLLBACK TRANSACTION;\n        THROW 50001, N'Erişim engellendi: Üyelik süresi dolmuş veya aktif bir üyelik bulunamadı.', 1;\n    END;\n\n    -- Aynı gün içinde çıkış yapmadan ikinci giriş (kart paylaşımı / turnike hatası) engellenir\n    IF EXISTS (\n        SELECT 1\n        FROM inserted i\n        JOIN dbo.SALON_GIRIS g\n          ON g.uye_id = i.uye_id\n         AND g.giris_id <> i.giris_id\n         AND g.cikis_zamani IS NULL\n         AND CAST(g.giris_zamani AS DATE) = CAST(i.giris_zamani AS DATE)\n    )\n    BEGIN\n        ROLLBACK TRANSACTION;\n        THROW 50004, N'Üye zaten salonda: Önce çıkış yapılmalıdır.', 1;\n    END;\nEND;", "not_": [["ON dbo.SALON_GIRIS", "Tetikleyici SALON_GIRIS tablosuna bağlı. Turnikeden her geçiş bu tabloya bir INSERT demektir."], ["AFTER INSERT", "AFTER: satır tabloya yazıldıktan sonra, aynı transaction içinde çalışır. Kural bozulursa ROLLBACK ile yazılan satır geri alınır. INSTEAD OF olsaydı INSERT hiç yapılmaz, işi tetikleyici üstlenirdi."], ["SET NOCOUNT ON", "“(1 row affected)” iletilerini kapatır; uygulamaya fazladan sonuç gitmez."], ["IF NOT EXISTS (SELECT 1 FROM inserted) RETURN", "inserted: o anda eklenen satırları tutan sanal tablo. Hiç satır yoksa (0 satırlık INSERT) hemen çıkılır."], ["giris_zamani > DATEADD(MINUTE, 5", "Kontrol 1 (50003): giriş zamanı şimdiden 5 dakikadan ileriyse gelecek tarihli sahte giriş sayılır."], ["WHERE u.durum <> N'Aktif'", "Kontrol 2 (50002): inserted ile UYE birleştirilir; hesabı Pasif ya da Dondurulmus olan üye giremez."], ["WHERE NOT EXISTS (", "Kontrol 3 (50001): giriş gününde geçerli bir üyelik yoksa. İç sorgu “bu üyenin bu gün için aktif üyeliği var mı?” diye bakar; NOT EXISTS “hiç yok” demektir."], ["m.baslangic_tarihi <= CAST(i.giris_zamani AS DATE)", "Giriş tarihi üyeliğin başlangıç ve bitiş tarihleri arasında olmalı. CAST(… AS DATE) saati atar, yalnız günü karşılaştırır."], ["ROLLBACK TRANSACTION;", "INSERT’i başlatan transaction geri alınır: satır tabloya hiç yazılmamış olur."], ["THROW 50001", "THROW hata numarası (50000 üstü kullanıcı hatası), ileti ve durum (1) ile hata fırlatır. Uygulama bu numarayla ekranda anlamlı ileti gösterir."], ["AND g.giris_id <> i.giris_id", "Kontrol 4 (50004): AFTER tetikleyicide yeni satır tabloya zaten yazılmıştır; kendisini “önceki giriş” saymamak için giris_id farklı olmalı."], ["AND g.cikis_zamani IS NULL", "Aynı gün, çıkışı yapılmamış (salonda görünen) başka bir giriş varsa ikinci giriş kart paylaşımı sayılır."]]}, "trg2": {"ad": "trg_DersKayit_KontenjanKontrol", "tur": "Tetikleyici", "kod": "CREATE OR ALTER TRIGGER dbo.trg_DersKayit_KontenjanKontrol\nON dbo.DERS_KAYIT\nAFTER INSERT, UPDATE\nAS\nBEGIN\n    SET NOCOUNT ON;\n    IF NOT EXISTS (SELECT 1 FROM inserted WHERE durum = N'Aktif') RETURN;\n\n    DECLARE @bugun DATE = CAST(dbo.fn_Simdi() AS DATE);\n\n    IF EXISTS (\n        SELECT 1\n        FROM inserted i\n        WHERE i.durum = N'Aktif'\n          AND NOT EXISTS (SELECT 1 FROM dbo.UYELIK m\n                          WHERE m.uye_id = i.uye_id AND m.aktif_mi = 1\n                            AND m.baslangic_tarihi <= @bugun AND m.bitis_tarihi >= @bugun)\n    )\n    BEGIN\n        ROLLBACK TRANSACTION;\n        THROW 50011, N'Derse kayıt yapılamaz: Üyenin aktif bir üyeliği bulunmuyor.', 1;\n    END;\n\n    -- Etkilenen her program için aktif kayıt sayısı kontenjanı aşıyor mu?\n    IF EXISTS (\n        SELECT 1\n        FROM dbo.DERS_PROGRAMI p\n        JOIN (SELECT DISTINCT program_id FROM inserted WHERE durum = N'Aktif') x\n             ON x.program_id = p.program_id\n        WHERE (SELECT COUNT(*) FROM dbo.DERS_KAYIT k\n               WHERE k.program_id = p.program_id AND k.durum = N'Aktif') > p.kontenjan\n    )\n    BEGIN\n        ROLLBACK TRANSACTION;\n        THROW 50010, N'Derse kayıt yapılamaz: Ders kontenjanı dolu.', 1;\n    END;\nEND;", "not_": [["AFTER INSERT, UPDATE", "Hem yeni kayıtta hem de iptal edilmiş kaydın tekrar “Aktif” yapılmasında (UPDATE) çalışır; yoksa UPDATE ile kontenjan aşılabilirdi."], ["IF NOT EXISTS (SELECT 1 FROM inserted WHERE durum = N'Aktif') RETURN", "Yalnızca iptal işlemi yapılıyorsa (durum = Iptal) kontrol gerekmez."], ["DECLARE @bugun", "Bugünün tarihi Türkiye saatine göre (fn_Simdi) bir kez hesaplanır."], ["AND NOT EXISTS (SELECT 1 FROM dbo.UYELIK m", "Kontrol 1 (50011): bugün geçerli üyeliği olmayan üye derse kaydolamaz."], ["JOIN (SELECT DISTINCT program_id FROM inserted", "Yalnızca bu işlemde etkilenen seanslar denetlenir; tek INSERT ile birden çok kayıt eklense de hepsi kontrol edilir."], ["> p.kontenjan", "Kontrol 2 (50010): AFTER tetikleyicide yeni kayıt zaten sayıya dâhildir; aktif kayıt sayısı kontenjanı aşarsa (>) işlem geri alınır."]]}, "sp1": {"ad": "sp_UyelikSatinAl", "tur": "Saklı yordam", "kod": "CREATE OR ALTER PROCEDURE dbo.sp_UyelikSatinAl\n    @uye_id           INT,\n    @paket_id         INT,\n    @odeme_yontemi    NVARCHAR(20),\n    @baslangic_tarihi DATE = NULL\nAS\nBEGIN\n    SET NOCOUNT ON;\n    SET XACT_ABORT ON;   -- herhangi bir hatada transaction otomatik geri alınır\n\n    DECLARE @bugun DATE = CAST(dbo.fn_Simdi() AS DATE),\n            @sure_gun INT, @ucret DECIMAL(10,2), @bitis DATE,\n            @uyelik_id INT, @odeme_id INT;\n\n    IF NOT EXISTS (SELECT 1 FROM dbo.UYE WHERE uye_id = @uye_id)\n        THROW 50020, N'Üye bulunamadı.', 1;\n\n    IF EXISTS (SELECT 1 FROM dbo.UYE WHERE uye_id = @uye_id AND durum = N'Pasif')\n        THROW 50021, N'Pasif durumdaki üyeye paket satılamaz.', 1;\n\n    SELECT @sure_gun = sure_gun, @ucret = ucret\n    FROM dbo.UYELIK_PAKETI\n    WHERE paket_id = @paket_id AND aktif_mi = 1;\n\n    IF @sure_gun IS NULL\n        THROW 50022, N'Paket bulunamadı veya satışta değil.', 1;\n\n    IF @odeme_yontemi NOT IN (N'Kredi Karti', N'Nakit', N'Havale')\n        THROW 50023, N'Geçersiz ödeme yöntemi. (Kredi Karti / Nakit / Havale)', 1;\n\n    IF @baslangic_tarihi IS NULL\n        SELECT @baslangic_tarihi = ISNULL(DATEADD(DAY, 1, MAX(bitis_tarihi)), @bugun)\n        FROM dbo.UYELIK\n        WHERE uye_id = @uye_id AND aktif_mi = 1 AND bitis_tarihi >= @bugun;\n\n    IF @baslangic_tarihi < @bugun\n        THROW 50024, N'Üyelik başlangıç tarihi geçmiş bir tarih olamaz.', 1;\n\n    SET @bitis = DATEADD(DAY, @sure_gun, @baslangic_tarihi);\n\n    BEGIN TRY\n        BEGIN TRANSACTION;\n\n            INSERT INTO dbo.UYELIK (uye_id, paket_id, baslangic_tarihi, bitis_tarihi, aktif_mi)\n            VALUES (@uye_id, @paket_id, @baslangic_tarihi, @bitis, 1);\n            SET @uyelik_id = SCOPE_IDENTITY();\n\n            INSERT INTO dbo.ODEME (uye_id, uyelik_id, tutar, odeme_tarihi, odeme_yontemi, durum)\n            VALUES (@uye_id, @uyelik_id, @ucret, dbo.fn_Simdi(), @odeme_yontemi, N'Tamamlandi');\n            SET @odeme_id = SCOPE_IDENTITY();\n\n            -- Dondurulmuş üye yeni paket aldığında hesabı tekrar aktifleşir\n            UPDATE dbo.UYE SET durum = N'Aktif' WHERE uye_id = @uye_id AND durum = N'Dondurulmus';\n\n        COMMIT TRANSACTION;\n    END TRY\n    BEGIN CATCH\n        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;\n        THROW;\n    END CATCH;\n\n    SELECT @uyelik_id        AS uyelik_id,\n           @odeme_id         AS odeme_id,\n           @baslangic_tarihi AS baslangic_tarihi,\n           @bitis            AS bitis_tarihi,\n           @ucret            AS tutar;\nEND;", "not_": [["@uye_id           INT,", "Parametreler: hangi üye, hangi paket, nasıl ödendi. Başlangıç tarihi isteğe bağlı (= NULL varsayılan)."], ["SET XACT_ABORT ON", "Herhangi bir çalışma zamanı hatasında transaction kendiliğinden geri alınır; yarım işlem kalmaz."], ["DECLARE @bugun", "Yordamın içinde kullanılacak yerel değişkenler."], ["THROW 50020", "Doğrulama 1: üye yoksa satış yok."], ["THROW 50021", "Doğrulama 2: pasif üyeye satış yok. Dondurulmuş üyeye satılabilir; satış hesabı yeniden açar."], ["SELECT @sure_gun = sure_gun, @ucret = ucret", "Paketin süresi ve ücreti tablodan okunur: ücreti kullanıcı değil, paket belirler."], ["THROW 50022", "Doğrulama 3: paket yoksa ya da satıştan kalktıysa SELECT değişkene değer atamaz, @sure_gun NULL kalır."], ["THROW 50023", "Doğrulama 4: ödeme yöntemi tablodaki CHECK ile aynı üç değerden biri olmalı."], ["SELECT @baslangic_tarihi = ISNULL(DATEADD(DAY, 1, MAX(bitis_tarihi)), @bugun)", "Yenileme mantığı: süren bir üyelik varsa yeni üyelik onun bitişinin ertesi günü başlar; yoksa bugün başlar."], ["THROW 50024", "Doğrulama 5: geçmiş tarihli üyelik satılamaz."], ["SET @bitis = DATEADD", "Bitiş tarihi = başlangıç + paket süresi. Satış anının değeri olarak saklanır; paket süresi sonra değişse de eski üyelik değişmez."], ["BEGIN TRY", "Hata yakalama bloğu. TRY içinde hata olursa CATCH’e geçilir."], ["BEGIN TRANSACTION;", "İşlem başlar: aşağıdaki üç yazma ya hep birlikte kalıcı olur ya hiçbiri."], ["SET @uyelik_id = SCOPE_IDENTITY();", "SCOPE_IDENTITY: bu kapsamda üretilen son IDENTITY değeri, yani yeni üyeliğin numarası. Ödeme kaydı bu numarayla bağlanır."], ["UPDATE dbo.UYE SET durum = N'Aktif'", "Dondurulmuş üye yeni paket alınca hesabı yeniden Aktif olur."], ["COMMIT TRANSACTION;", "Üç adım da başarılı: değişiklikler kalıcı."], ["IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;", "@@TRANCOUNT: açık transaction sayısı. Açık işlem varsa geri alınır."], ["THROW;", "Parametresiz THROW yakalanan hatayı olduğu gibi çağırana iletir."], ["SELECT @uyelik_id        AS uyelik_id,", "Yordam sonuç olarak yeni üyelik ve ödeme numaralarını döndürür."]]}, "vw1": {"ad": "vw_DersProgrami", "tur": "Görünüm", "kod": "CREATE OR ALTER VIEW dbo.vw_DersProgrami\nAS\nSELECT  p.program_id,\n        p.ders_id,\n        d.ders_adi,\n        d.kategori,\n        p.antrenor_id,\n        a.ad + N' ' + a.soyad                         AS antrenor_adi,\n        p.salon_bolumu,\n        p.gun_adi,\n        CASE p.gun_adi WHEN N'Pazartesi' THEN 1 WHEN N'Salı' THEN 2 WHEN N'Çarşamba' THEN 3\n                       WHEN N'Perşembe' THEN 4 WHEN N'Cuma' THEN 5 WHEN N'Cumartesi' THEN 6\n                       ELSE 7 END                     AS gun_sira,\n        p.baslangic_saati,\n        p.bitis_saati,\n        p.kontenjan,\n        ISNULL(k.kayitli, 0)                          AS kayitli_uye_sayisi,\n        p.kontenjan - ISNULL(k.kayitli, 0)            AS bos_yer\nFROM dbo.DERS_PROGRAMI p\nJOIN dbo.DERS     d ON d.ders_id     = p.ders_id\nJOIN dbo.ANTRENOR a ON a.antrenor_id = p.antrenor_id\nLEFT JOIN (SELECT program_id, COUNT(*) AS kayitli\n           FROM dbo.DERS_KAYIT WHERE durum = N'Aktif'\n           GROUP BY program_id) k ON k.program_id = p.program_id;", "not_": [["CREATE OR ALTER VIEW dbo.vw_DersProgrami", "Görünüm (view): kaydedilmiş bir SELECT. Veri saklamaz; her okunduğunda sorgu yeniden çalışır."], ["a.ad + N' ' + a.soyad", "Ad ve soyad birleştirilerek tek sütun hâline getirilir; N öneki Türkçe karakter için."], ["CASE p.gun_adi", "Gün adlarını sıra numarasına çevirir; böylece alfabetik değil haftanın sırasıyla sıralanabilir."], ["ISNULL(k.kayitli, 0)", "Hiç kaydı olmayan seansta LEFT JOIN NULL getirir; ISNULL onu 0 yapar."], ["p.kontenjan - ISNULL(k.kayitli, 0)", "Boş yer tabloda saklanmaz, burada hesaplanır (türetilmiş değer)."], ["JOIN dbo.DERS     d", "INNER JOIN: her seansın mutlaka bir dersi ve antrenörü vardır (FK, NOT NULL)."], ["LEFT JOIN (SELECT program_id, COUNT(*) AS kayitli", "Türetilmiş tablo: seans başına aktif kayıt sayısı. LEFT JOIN, hiç kaydı olmayan seansların da listede kalmasını sağlar."]]}, "fn1": {"ad": "fn_KalanGun", "tur": "Fonksiyon", "kod": "CREATE OR ALTER FUNCTION dbo.fn_KalanGun (@uye_id INT)\nRETURNS INT\nAS\nBEGIN\n    DECLARE @bugun DATE = CAST(dbo.fn_Simdi() AS DATE),\n            @son   DATE;\n\n    SELECT @son = MAX(bitis_tarihi)\n    FROM dbo.UYELIK\n    WHERE uye_id = @uye_id\n      AND aktif_mi = 1\n      AND bitis_tarihi >= @bugun\n      AND EXISTS (SELECT 1 FROM dbo.UYELIK s           -- bugün geçerli bir üyelik olmalı\n                  WHERE s.uye_id = @uye_id AND s.aktif_mi = 1\n                    AND @bugun BETWEEN s.baslangic_tarihi AND s.bitis_tarihi);\n\n    RETURN ISNULL(DATEDIFF(DAY, @bugun, @son), 0);\nEND;", "not_": [["RETURNS INT", "Skaler fonksiyon: tek bir değer (tam sayı) döndürür; SELECT içinde sütun gibi kullanılır: dbo.fn_KalanGun(u.uye_id)."], ["SELECT @son = MAX(bitis_tarihi)", "İleri tarihli yenileme dâhil üyenin en son bitiş günü."], ["AND EXISTS (SELECT 1 FROM dbo.UYELIK s", "Şart: bugün geçerli bir üyelik olmalı; yoksa (süresi dolmuşsa) sonuç 0."], ["RETURN ISNULL(DATEDIFF(DAY, @bugun, @son), 0);", "Bugünden son bitişe kaç gün var. Üyelik yoksa @son NULL olur, ISNULL ile 0 döner."]]}, "s2": {"ad": "S2 – LEFT JOIN", "tur": "Sorgu", "kod": "-- S2: Antrenörlerin haftalık seans sayısı ve derslerine kayıtlı üye sayısı\n--     Seansı olmayan antrenörler de 0 ile listelenir. [LEFT JOIN, GROUP BY, COUNT]\nSELECT  a.antrenor_id,\n        a.ad + N' ' + a.soyad                        AS antrenor,\n        a.uzmanlik_alani,\n        COUNT(DISTINCT p.program_id)                 AS haftalik_seans,\n        COUNT(k.kayit_id)                            AS aktif_kayit\nFROM dbo.ANTRENOR a\nLEFT JOIN dbo.DERS_PROGRAMI p ON p.antrenor_id = a.antrenor_id\nLEFT JOIN dbo.DERS_KAYIT    k ON k.program_id  = p.program_id AND k.durum = N'Aktif'\nWHERE a.aktif_mi = 1\nGROUP BY a.antrenor_id, a.ad, a.soyad, a.uzmanlik_alani\nORDER BY aktif_kayit DESC, antrenor;", "not_": [["FROM dbo.ANTRENOR a", "Sol tablo ANTRENOR: LEFT JOIN’de sol tablonun bütün satırları sonuçta kalır."], ["LEFT JOIN dbo.DERS_PROGRAMI p", "Seansı olmayan antrenörün sağ taraf sütunları NULL gelir ama satırı kaybolmaz."], ["AND k.durum = N'Aktif'", "Koşul ON içinde: iptal kayıtları eşleşmez ama antrenör satırı korunur. WHERE’e yazılsaydı LEFT JOIN fiilen INNER JOIN’e dönerdi."], ["WHERE a.aktif_mi = 1", "İşten ayrılan Gökhan Yücel (aktif_mi = 0) dışarıda kalır."], ["COUNT(DISTINCT p.program_id)", "Bir seansta birçok kayıt olduğu için aynı program birden çok satırda tekrarlanır; DISTINCT her seansı bir kez sayar."], ["COUNT(k.kayit_id)", "COUNT(sütun) NULL’ları saymaz; kaydı olmayan antrenör 0 alır. COUNT(*) olsaydı NULL satırı da 1 sayardı."], ["GROUP BY a.antrenor_id", "SELECT’te toplama fonksiyonu dışında kalan her sütun GROUP BY’da olmalı."]]}, "s12": {"ad": "S12 – LEFT JOIN … IS NULL", "tur": "Sorgu", "kod": "-- S12: Üyeliği bitmiş ve yenilememiş üyeler (geri kazanım araması listesi)\n--      [LEFT JOIN ile eşleşmeyen kayıtları bulma, GROUP BY, MAX, DATEDIFF]\nSELECT  u.uye_id,\n        u.ad + N' ' + u.soyad                        AS uye,\n        u.telefon,\n        MAX(m.bitis_tarihi)                          AS son_bitis,\n        DATEDIFF(DAY, MAX(m.bitis_tarihi), CAST(dbo.fn_Simdi() AS DATE)) AS kac_gun_once_bitti\nFROM dbo.UYE u\nINNER JOIN dbo.UYELIK m ON m.uye_id = u.uye_id\nLEFT JOIN dbo.UYELIK gecerli\n       ON gecerli.uye_id   = u.uye_id\n      AND gecerli.aktif_mi = 1\n      AND gecerli.bitis_tarihi >= CAST(dbo.fn_Simdi() AS DATE)\nWHERE gecerli.uyelik_id IS NULL\n  AND u.durum = N'Aktif'\nGROUP BY u.uye_id, u.ad, u.soyad, u.telefon\nORDER BY kac_gun_once_bitti;\nGO", "not_": [["INNER JOIN dbo.UYELIK m", "En az bir üyeliği olmuş üyeler (hiç üye olmamış kişi “geri kazanım” listesine girmez)."], ["LEFT JOIN dbo.UYELIK gecerli", "Aynı tablo ikinci kez, farklı takma adla (self join): bugün veya sonrasında biten aktif üyelik aranır."], ["WHERE gecerli.uyelik_id IS NULL", "Anti-join: eşleşme bulunamayanlar, yani geçerli üyeliği olmayanlar. NOT EXISTS ile de yazılabilirdi."], ["DATEDIFF(DAY, MAX(m.bitis_tarihi)", "Son üyeliğin bitişinden bugüne kaç gün geçti."]]}}, "varlik": [["UYELIK_PAKETI", 130, 70, "Satılan paket tanımları (6 kayıt). Fiyat ve süre burada; üyelik satış anındaki değeri kopyalar."], ["UYELIK", 400, 70, "Bir üyenin bir paketle aldığı dönem. Geçmiş, güncel ve ileri tarihli yenilemeler ayrı satırdır."], ["ODEME", 670, 70, "Üyeliğe yapılan ödeme. (uyelik_id, uye_id) bileşik FK ile üyeliğin üyesine bağlı."], ["DERS", 920, 70, "Dersin kendisi (Pilates, CrossFit …). Gün ve saat burada değil, DERS_PROGRAMI’nda."], ["SALON_GIRIS", 130, 260, "Turnike girişleri. Tetikleyici her girişte üyeliği denetler."], ["UYE", 400, 260, "Salon üyesi. TC ve e-posta UNIQUE; parola BCrypt özeti."], ["DERS_KAYIT", 670, 260, "UYE – DERS_PROGRAMI çoka-çok ilişkisinin ara tablosu; kayit_tarihi ve durum ilişkinin nitelikleri."], ["DERS_PROGRAMI", 920, 260, "Haftalık seans: ders, antrenör, gün, saat, salon, kontenjan."], ["YONETICI", 130, 450, "Personel oturum hesapları; başka tabloyla ilişkisi yok."], ["OLCUM_KAYDI", 400, 450, "Vücut ölçümü; zayıf varlık (üyesiz anlamı yok). VKİ hesaplanmış sütun."], ["ANTRENOR", 790, 450, "Antrenörler. Seans verir, ölçüm yapar."]], "iliski": [["UYELIK_PAKETI", "UYELIK", "tanımlar", "UYELIK.paket_id", "Bir paket birçok üyelikte satılır; her üyelik tek paketten oluşur."], ["UYE", "UYELIK", "sahip olur", "UYELIK.uye_id", "Bir üyenin birçok üyeliği olur (geçmiş, güncel, yenileme)."], ["UYELIK", "ODEME", "ödenir", "ODEME(uyelik_id, uye_id)", "Bir üyeliğin birden çok ödemesi olabilir (iade dâhil)."], ["UYE", "ODEME", "öder", "ODEME.uye_id", "Ödemeyi yapan üye; bileşik FK sayesinde üyeliğin üyesiyle aynı olmak zorunda."], ["UYE", "SALON_GIRIS", "giriş yapar", "SALON_GIRIS.uye_id", "Bir üyenin birçok girişi olur."], ["UYE", "OLCUM_KAYDI", "ölçülür", "OLCUM_KAYDI.uye_id", "Tanımlayıcı ilişki: ölçüm üyesiz var olamaz."], ["ANTRENOR", "OLCUM_KAYDI", "ölçer", "OLCUM_KAYDI.antrenor_id (NULL olabilir)", "Kısmi katılım: ölçümün antrenörü olmayabilir."], ["UYE", "DERS_KAYIT", "kayıt olur", "DERS_KAYIT.uye_id", "M:N’nin üye tarafı."], ["DERS_PROGRAMI", "DERS_KAYIT", "kayıt olur", "DERS_KAYIT.program_id", "M:N’nin seans tarafı; (program_id, uye_id) UNIQUE."], ["DERS", "DERS_PROGRAMI", "planlanır", "DERS_PROGRAMI.ders_id", "Bir ders haftada birçok seansta verilir."], ["ANTRENOR", "DERS_PROGRAMI", "verir", "DERS_PROGRAMI.antrenor_id", "Bir antrenör birçok seans verir; aynı saatte ikisini veremez (UNIQUE)."]], "sutun": {"ANTRENOR": [{"n": "antrenor_id", "t": "int", "pk": true, "fk": false}, {"n": "ad", "t": "nvarchar(50)", "pk": false, "fk": false}, {"n": "soyad", "t": "nvarchar(50)", "pk": false, "fk": false}, {"n": "uzmanlik_alani", "t": "nvarchar(100)", "pk": false, "fk": false}, {"n": "telefon", "t": "varchar(15)", "pk": false, "fk": false}, {"n": "email", "t": "nvarchar(120)", "pk": false, "fk": false}, {"n": "sifre_hash", "t": "varchar(100)", "pk": false, "fk": false}, {"n": "ise_giris_tarihi", "t": "date", "pk": false, "fk": false}, {"n": "aktif_mi", "t": "bit", "pk": false, "fk": false}], "DERS": [{"n": "ders_id", "t": "int", "pk": true, "fk": false}, {"n": "ders_adi", "t": "nvarchar(100)", "pk": false, "fk": false}, {"n": "kategori", "t": "nvarchar(50)", "pk": false, "fk": false}, {"n": "aciklama", "t": "nvarchar(500)", "pk": false, "fk": false}, {"n": "varsayilan_kontenjan", "t": "int", "pk": false, "fk": false}, {"n": "sure_dakika", "t": "int", "pk": false, "fk": false}], "DERS_KAYIT": [{"n": "kayit_id", "t": "int", "pk": true, "fk": false}, {"n": "program_id", "t": "int", "pk": false, "fk": true}, {"n": "uye_id", "t": "int", "pk": false, "fk": true}, {"n": "kayit_tarihi", "t": "datetime2(0)", "pk": false, "fk": false}, {"n": "durum", "t": "nvarchar(10)", "pk": false, "fk": false}], "DERS_PROGRAMI": [{"n": "program_id", "t": "int", "pk": true, "fk": false}, {"n": "ders_id", "t": "int", "pk": false, "fk": true}, {"n": "antrenor_id", "t": "int", "pk": false, "fk": true}, {"n": "salon_bolumu", "t": "nvarchar(50)", "pk": false, "fk": false}, {"n": "gun_adi", "t": "nvarchar(10)", "pk": false, "fk": false}, {"n": "baslangic_saati", "t": "time(0)", "pk": false, "fk": false}, {"n": "bitis_saati", "t": "time(0)", "pk": false, "fk": false}, {"n": "kontenjan", "t": "int", "pk": false, "fk": false}], "ODEME": [{"n": "odeme_id", "t": "int", "pk": true, "fk": false}, {"n": "uye_id", "t": "int", "pk": false, "fk": true}, {"n": "uyelik_id", "t": "int", "pk": false, "fk": true}, {"n": "tutar", "t": "decimal(10,2)", "pk": false, "fk": false}, {"n": "odeme_tarihi", "t": "datetime2(0)", "pk": false, "fk": false}, {"n": "odeme_yontemi", "t": "nvarchar(20)", "pk": false, "fk": false}, {"n": "durum", "t": "nvarchar(15)", "pk": false, "fk": false}], "OLCUM_KAYDI": [{"n": "olcum_id", "t": "int", "pk": true, "fk": false}, {"n": "uye_id", "t": "int", "pk": false, "fk": true}, {"n": "antrenor_id", "t": "int", "pk": false, "fk": true}, {"n": "olcum_tarihi", "t": "date", "pk": false, "fk": false}, {"n": "kilo_kg", "t": "decimal(5,2)", "pk": false, "fk": false}, {"n": "boy_cm", "t": "decimal(5,2)", "pk": false, "fk": false}, {"n": "yag_orani", "t": "decimal(4,2)", "pk": false, "fk": false}, {"n": "notlar", "t": "nvarchar(300)", "pk": false, "fk": false}, {"n": "vki", "t": "decimal(5,2)", "pk": false, "fk": false}], "SALON_GIRIS": [{"n": "giris_id", "t": "int", "pk": true, "fk": false}, {"n": "uye_id", "t": "int", "pk": false, "fk": true}, {"n": "giris_zamani", "t": "datetime2(0)", "pk": false, "fk": false}, {"n": "cikis_zamani", "t": "datetime2(0)", "pk": false, "fk": false}, {"n": "turnike_no", "t": "tinyint", "pk": false, "fk": false}], "UYE": [{"n": "uye_id", "t": "int", "pk": true, "fk": false}, {"n": "ad", "t": "nvarchar(50)", "pk": false, "fk": false}, {"n": "soyad", "t": "nvarchar(50)", "pk": false, "fk": false}, {"n": "tc_no", "t": "char(11)", "pk": false, "fk": false}, {"n": "telefon", "t": "varchar(15)", "pk": false, "fk": false}, {"n": "email", "t": "nvarchar(120)", "pk": false, "fk": false}, {"n": "dogum_tarihi", "t": "date", "pk": false, "fk": false}, {"n": "sifre_hash", "t": "varchar(100)", "pk": false, "fk": false}, {"n": "kayit_tarihi", "t": "datetime2(0)", "pk": false, "fk": false}, {"n": "durum", "t": "nvarchar(20)", "pk": false, "fk": false}], "UYELIK": [{"n": "uyelik_id", "t": "int", "pk": true, "fk": false}, {"n": "uye_id", "t": "int", "pk": false, "fk": true}, {"n": "paket_id", "t": "int", "pk": false, "fk": true}, {"n": "baslangic_tarihi", "t": "date", "pk": false, "fk": false}, {"n": "bitis_tarihi", "t": "date", "pk": false, "fk": false}, {"n": "aktif_mi", "t": "bit", "pk": false, "fk": false}], "UYELIK_PAKETI": [{"n": "paket_id", "t": "int", "pk": true, "fk": false}, {"n": "paket_adi", "t": "nvarchar(100)", "pk": false, "fk": false}, {"n": "sure_gun", "t": "int", "pk": false, "fk": false}, {"n": "ucret", "t": "decimal(10,2)", "pk": false, "fk": false}, {"n": "aciklama", "t": "nvarchar(500)", "pk": false, "fk": false}, {"n": "aktif_mi", "t": "bit", "pk": false, "fk": false}], "YONETICI": [{"n": "yonetici_id", "t": "int", "pk": true, "fk": false}, {"n": "ad", "t": "nvarchar(50)", "pk": false, "fk": false}, {"n": "soyad", "t": "nvarchar(50)", "pk": false, "fk": false}, {"n": "email", "t": "nvarchar(120)", "pk": false, "fk": false}, {"n": "sifre_hash", "t": "varchar(100)", "pk": false, "fk": false}, {"n": "aktif_mi", "t": "bit", "pk": false, "fk": false}]}, "ant": [[1, "Cem Tunç", 1, 3, 18], [2, "Ece Karaca", 1, 5, 14], [3, "Murat Bulut", 1, 2, 8], [4, "Derya Sönmez", 1, 4, 11], [5, "Alper Yavuz", 1, 0, 0], [6, "İrem Başaran", 1, 0, 0], [7, "Kadir Özdemir", 1, 0, 0], [8, "Sinem Acar", 1, 0, 0], [9, "Tuna Erdem", 1, 0, 0], [10, "Gökhan Yücel", 0, 0, 0]], "uye": [[1, "Ahmet Yılmaz", "Aktif", "gecerli", "Yıllık üyelik, geçerli"], [2, "Ayşe Demir", "Aktif", "gecerli", "3 Aylık üyelik, geçerli"], [5, "Emre Şahin", "Aktif", "gecerli", "Aylık, 3 gün kaldı + yenileme yaptı"], [11, "Oğuz Polat", "Aktif", "bitmis", "Üyeliği 60 gün önce bitti"], [13, "Kaan Güneş", "Aktif", "bitmis", "Üyeliği 10 gün önce bitti"], [14, "Merve Yıldız", "Dondurulmus", "donmus", "Hesap dondurulmuş, üyelik kapalı"], [15, "Tolga Aksoy", "Aktif", "gecerli", "Paketini bugün aldı"], [99, "(olmayan üye)", "-", "yok", "Tabloda böyle bir üye yok"]], "paket": [[1, "Öğrenci Aylık", 30, 2500], [2, "Aylık Standart", 30, 3000], [3, "3 Aylık", 90, 5000], [4, "6 Aylık", 180, 9000], [5, "Yıllık", 365, 10000], [6, "Premium Yıllık", 365, 15000]], "soru": [["Genel", "Projenin amacı ne?", "Spor salonunun üye, üyelik, ödeme, ders programı, ders kaydı, giriş ve ölçüm bilgilerini tek bir ilişkisel veritabanında tutmak; salonun kurallarını (süresi dolan giremez, kontenjan aşılamaz, satış tek işlemde) uygulamaya bırakmadan veritabanında kısıt, tetikleyici ve saklı yordamla sağlamak."], ["Genel", "Kaç tablo, kaç kayıt var?", "11 tablo, toplam 209 kayıt. Her tabloda en az 10 kayıt; tanım tabloları (UYELIK_PAKETI, DERS) 6 kayıt. En kalabalık DERS_KAYIT (53) ve SALON_GIRIS (42)."], ["Genel", "Hangi veritabanı ve sürüm?", "Microsoft SQL Server. Docker üzerinde Azure SQL Edge 15.0 ve SQL Server 2022’de denendi; Azure Data Studio ile yönetiliyor. Veritabanı Turkish_CI_AS harmanlamasıyla oluşturuldu."], ["Genel", "Örnek veriler gerçek mi?", "Hayır, tamamen hayalî. Adlar, TC numaraları, telefonlar uydurma; e-postalar ornek.com alan adında. Tarihler betiğin çalıştığı güne göre hesaplanıyor."], ["E-R", "E-R diyagramında hangi gösterimi kullandınız?", "Chen gösterimi: dikdörtgen varlık, eşkenar dörtgen ilişki, oval nitelik, altı çizili anahtar, kesikli oval türetilmiş nitelik, çift dikdörtgen zayıf varlık, çift çizgi tam katılım."], ["E-R", "Çoka-çok (M:N) ilişkiniz hangisi, nasıl çözdünüz?", "UYE ile DERS_PROGRAMI: bir üye birçok seansa, bir seansa birçok üye kaydolur. DERS_KAYIT ara tablosuyla çözdük: iki FK (uye_id, program_id), ilişkinin nitelikleri (kayit_tarihi, durum) ve aynı kaydın iki kez yapılmaması için (program_id, uye_id) UNIQUE."], ["E-R", "Zayıf varlık var mı?", "OLCUM_KAYDI: üyesi olmadan anlamı yok, üye ve ölçüm tarihiyle ayırt edilir. Tanımlayıcı ilişki “ölçülür”. Uygulamada vekil anahtar olcum_id kullandık."], ["E-R", "Türetilmiş nitelikleriniz neler?", "Yaş (doğum tarihinden), kalan gün (bitiş tarihinden), seansın boş yeri (kontenjan − kayıt) ve VKİ (kilo/boy²). Saklanmıyor, hesaplanıyor."], ["E-R", "Çok değerli nitelik var mı?", "Yok. Her üyenin tek telefonu ve e-postası tutuluyor. Birden çok telefon gerekseydi ayrı bir UYE_TELEFON tablosu kurardık."], ["E-R", "Bileşik nitelik var mı?", "ad_soyad: ad ve soyad olarak iki sütuna ayrıldı (1NF ve sıralama/arama kolaylığı için)."], ["E-R", "UYE ile UYELIK neden 1:N, 1:1 değil?", "Bir üye zamanla birçok paket alır: geçmiş üyelikler, şu anki üyelik ve ileri tarihli yenileme ayrı satırlardır. 1:1 olsaydı geçmiş kaybolurdu."], ["E-R", "Tam ve kısmi katılım örneği?", "Tam: her üyelik bir üyeye ait olmak zorunda (UYELIK.uye_id NOT NULL). Kısmi: bir ölçümün antrenörü olmayabilir (OLCUM_KAYDI.antrenor_id NULL olabilir)."], ["Normalizasyon", "Tablolarınız hangi normal formda?", "En az 3NF. Sütunlar atomik (1NF), birincil anahtarlar tek sütun olduğu için kısmi bağımlılık yok (2NF), anahtar olmayan sütunlar başka anahtar olmayan sütuna bağlı değil (3NF)."], ["Normalizasyon", "Normalizasyonda hangi tabloyu böldünüz?", "İlk taslakta DERS tablosunda gün, saat ve antrenör adı vardı. Aynı ders haftada üç kez verilince ders adı, açıklaması üç kez tekrarlanıyordu ve antrenör bilgisi geçişli bağımlılık oluşturuyordu. DERS, ANTRENOR ve DERS_PROGRAMI olarak böldük."], ["Normalizasyon", "ODEME.uye_id 3NF’yi bozmuyor mu?", "Tek başına bırakılsaydı bozardı (odeme_id → uyelik_id → uye_id). Bu yüzden (uyelik_id, uye_id) bileşik FK ile UYELIK’teki UNIQUE kısıta bağladık; değer üyeliğin üyesinden farklı olamaz, güncelleme anomalisi oluşmaz. KISIT 8 bunu sınıyor."], ["Normalizasyon", "bitis_tarihi ve tutar hesaplanabilir değil mi, neden saklıyorsunuz?", "Satış anının kaydı oldukları için. Paketin fiyatı ya da süresi sonradan değişirse geçmiş ödemeler ve üyelikler değişmemeli. Yani türetilmiş değer değil, işlem anının verisi."], ["Normalizasyon", "Hangi değerleri saklamadınız?", "Kalan gün (fn_KalanGun), doluluk ve boş yer (vw_DersProgrami), aylık gelir (vw_AylikGelir), yaş (S9), kilo değişimi (S11). VKİ kalıcı olmayan hesaplanmış sütun."], ["Kısıtlar", "Hangi kısıtları kullandınız, kaç tane?", "Hepsi isimli: 11 PRIMARY KEY, 11 FOREIGN KEY, 10 UNIQUE, 25 CHECK, 16 DEFAULT ve NOT NULL."], ["Kısıtlar", "CHECK kısıtına örnek ver.", "CK_UYELIK_tarih: bitis_tarihi > baslangic_tarihi. CK_ODEME_tutar: tutar > 0. CK_UYE_tc: 11 hane, yalnız rakam, 0 ile başlamaz. CK_UYE_sifre_hash: yalnız BCrypt biçimi."], ["Kısıtlar", "UNIQUE ile PRIMARY KEY farkı?", "Bir tabloda tek PK olur ve NULL alamaz; satırın kimliğidir. UNIQUE birden çok olabilir (ör. UYE’de tc_no ve email) ve aday anahtarları korur."], ["Kısıtlar", "Kısıtları nasıl sınadınız?", "Betiğin 9.1 bölümünde 12 hatalı INSERT TRY…CATCH içinde denendi (KISIT 1–12); hepsi 2627 (UNIQUE) ya da 547 (CHECK/FK) hatasıyla reddedildi."], ["JOIN", "INNER JOIN ile LEFT JOIN farkı?", "INNER JOIN yalnız iki tarafta eşleşen satırları getirir. LEFT JOIN soldaki tablonun bütün satırlarını getirir, eşleşme yoksa sağ taraf NULL olur. S2’de seansı olmayan 5 antrenör yalnız LEFT JOIN ile 0 olarak görünüyor."], ["JOIN", "LEFT JOIN’de koşulu ON’a mı WHERE’e mi yazarsın?", "Sağ tablonun koşulu ON’a yazılır (S2’de k.durum = Aktif). WHERE’e yazılırsa NULL satırlar elenir ve LEFT JOIN fiilen INNER JOIN’e döner."], ["JOIN", "Eşleşmeyenleri nasıl bulursun?", "LEFT JOIN … WHERE sağ.anahtar IS NULL (anti-join). S12’de geçerli üyeliği olmayan üyeler böyle bulunuyor. NOT EXISTS ile de yazılabilir (S7)."], ["JOIN", "Self join örneğin var mı?", "S12’de UYELIK iki kez farklı takma adla (m ve gecerli) kullanılıyor: biri üyenin geçmiş üyelikleri, diğeri geçerli üyelik araması."], ["JOIN", "Kaç sorgu, hangi yapılar?", "12 sorgu: 7 çok tablolu birleştirme (2 LEFT JOIN), 6 GROUP BY (3 HAVING), 3 alt sorgulu (S6 skaler, S7 IN/NOT EXISTS, S11 ilişkili), 5 metin/tarih fonksiyonlu (S1, S5, S8, S9, S10)."], ["Sorgu", "WHERE ile HAVING farkı?", "WHERE gruplamadan önce satırları süzer, toplama fonksiyonu kullanamaz. HAVING gruplamadan sonra grupları süzer. S4: HAVING SUM(tutar) >= 10000."], ["Sorgu", "COUNT(*) ile COUNT(sütun) farkı?", "COUNT(*) bütün satırları sayar. COUNT(sütun) NULL olmayanları sayar. S2’de COUNT(k.kayit_id) kaydı olmayan antrenöre 0 veriyor."], ["Sorgu", "İlişkili (correlated) alt sorgu nedir?", "Dış sorgunun her satırı için tekrar çalışan alt sorgu. S11’de her üyenin ilk ve son ölçümünü TOP (1) … ORDER BY ile bulan alt sorgular."], ["Sorgu", "Hangi metin/tarih fonksiyonlarını kullandınız?", "Metin: UPPER, LEFT, RIGHT, REPLICATE, SUBSTRING, CHARINDEX, LEN, CONCAT (S8 maskeleme). Tarih: DATEDIFF, DATEADD, YEAR, MONTH, DAY, DATENAME, DATEPART (S1, S5, S9, S10)."], ["Tetikleyici", "Tetikleyici nerede, ne yapıyor?", "Betiğin 5. bölümü. trg_SalonGiris_UyelikKontrol: SALON_GIRIS’e AFTER INSERT; gelecek tarihli giriş (50003), pasif/dondurulmuş hesap (50002), geçerli üyeliği olmayan üye (50001) ve çıkış yapmadan ikinci giriş (50004) engellenir. trg_DersKayit_KontenjanKontrol: kontenjan (50010) ve üyeliği olmayanın kaydı (50011)."], ["Tetikleyici", "inserted ve deleted tabloları nedir?", "Tetikleyici içinde kullanılabilen sanal tablolar. inserted: INSERT’te yeni, UPDATE’te değişmiş satırların yeni hâli. deleted: DELETE’te silinen, UPDATE’te eski hâli."], ["Tetikleyici", "Neden CHECK değil de tetikleyici?", "CHECK yalnız kendi satırına bakabilir. “Bu üyenin bugün geçerli üyeliği var mı?” sorusu başka bir tabloyu (UYELIK) okumayı gerektiriyor; bu yüzden tetikleyici."], ["Tetikleyici", "AFTER ile INSTEAD OF farkı?", "AFTER: işlem yapıldıktan sonra aynı transaction’da çalışır; kural bozulursa ROLLBACK ile geri alır. INSTEAD OF: işlemin yerine çalışır, INSERT’i tetikleyicinin kendisi yapması gerekir (genelde görünümlerde kullanılır)."], ["Tetikleyici", "Tek INSERT ile çok satır eklenirse tetikleyici çalışır mı?", "Evet. Kontrolleri değişkene tek değer okuyarak değil, inserted üzerinde küme tabanlı EXISTS ile yazdık; bütün satırlar birlikte denetleniyor. İlk sürümde bu hata vardı, düzelttik."], ["Tetikleyici", "Tetikleyiciyi nasıl sınadınız?", "TEST 1 (Oğuz, süresi dolmuş → 50001), TEST 2 (Merve, dondurulmuş → 50002), TEST 3 (Ayşe → kabul), TEST 4 (dolu seans → 50010), TEST 5 (süresi dolmuşun ders kaydı → 50011), TEST 7 (paket alınca giriş), TEST 8 (ikinci giriş → 50004)."], ["Yordam", "Saklı yordam ile fonksiyon farkı?", "Yordam veri değiştirebilir (INSERT/UPDATE), transaction kullanabilir, EXEC ile çağrılır, birden çok sonuç kümesi döndürebilir. Skaler fonksiyon tek değer döndürür, veri değiştiremez, SELECT içinde kullanılır."], ["Yordam", "sp_UyelikSatinAl ne yapıyor?", "Paket satışında üyeliği ve ödemeyi tek transaction’da oluşturuyor. Üye, paket, ödeme yöntemi ve tarihi doğruluyor (50020–50024); başlangıç verilmezse süren üyeliğin ertesi günü başlatıyor; ücreti paketten alıyor; dondurulmuş hesabı yeniden açıyor."], ["Yordam", "Yordamda hata olursa ne olur?", "SET XACT_ABORT ON ve TRY…CATCH sayesinde transaction geri alınır, hata THROW ile çağırana iletilir. TEST 6: geçersiz paketle 50022 alındı, UYELIK ve ODEME sayısı değişmedi."], ["Yordam", "SCOPE_IDENTITY ne işe yarar?", "Bu kapsamda üretilen son IDENTITY değerini verir. Yeni üyeliğin numarasını alıp ödeme kaydını ona bağlamak için kullanılıyor. @@IDENTITY’den farkı: tetikleyicinin başka tabloda ürettiği değeri döndürmez."], ["Yordam", "Diğer yordamlar?", "sp_AylikGelirRaporu (@yil, @ay): aylık toplam gelir ve paket payı (SUM OVER) olmak üzere iki sonuç kümesi. sp_SuresiDolanUyelikleriKapat: bitiş tarihi geçmiş üyelikleri aktif_mi = 0 yapan bakım işi."], ["Görünüm", "Görünüm (view) nedir, neden kullandınız?", "Kaydedilmiş SELECT; veri saklamaz. Karmaşık birleştirmeleri tek yerde tutar ve güvenlik sağlar: raporlama kullanıcısı tablolara değil, yalnız görünümlere erişebiliyor."], ["Görünüm", "Hangi görünümler var?", "6 görünüm: vw_DersProgrami (doluluk, boş yer), vw_EnDoluDersler (DENSE_RANK ile sıra), vw_DersBazliDoluluk, vw_AylikGelir, vw_UyeAktifUyelik (OUTER APPLY ile güncel üyelik), vw_SuresiYaklasanUyelikler (7 gün içinde bitecekler)."], ["Görünüm", "Görünümde ORDER BY kullanılabilir mi?", "TOP olmadan kullanılamaz; sıralama görünümü okuyan sorguda yapılır. vw_EnDoluDersler bu yüzden doluluk_sirasi sütunu üretiyor."], ["Görünüm", "İndeksler ne işe yarıyor, örnek?", "12 indeks. IX_UYELIK_uye_bitis: tetikleyicinin her girişte yaptığı “üyenin geçerli üyeliği var mı” aramasını tablo taramadan yanıtlar; INCLUDE ile ek sütunlar indekste. IX_ODEME_tarih gelir raporunu hızlandırır."], ["Güvenlik", "Parolayı nasıl sakladınız?", "Düz metin değil, BCrypt özeti (maliyet 12, rastgele tuz). Veritabanı yalnız 60 karakterlik özeti saklar; CK_UYE_sifre_hash kısıtı yalnız BCrypt biçimini kabul ediyor (TEST 9). Özet tek yönlüdür; girişte aynı işlem tekrarlanıp karşılaştırılır."], ["Güvenlik", "Hangi roller ve yetkiler var?", "rol_Resepsiyon, rol_Antrenor, rol_Raporlama; kullanıcılar usr_resepsiyon, usr_antrenor, usr_rapor. Yetkiler rollere verildi (GRANT). Resepsiyon parola sütununu göremez (sütun düzeyi DENY), ödeme silemez; raporlama yalnız görünümleri okur, hiçbir şeyi değiştiremez (DENY ON SCHEMA)."], ["Güvenlik", "GRANT, DENY, REVOKE farkı?", "GRANT izin verir. DENY açıkça yasaklar ve başka yoldan gelen izni de ezer. REVOKE daha önce verilmiş GRANT ya da DENY’i kaldırır (nötr). Betikte raporlamaya geçici verilen yetki REVOKE ile geri alındı."], ["Güvenlik", "Resepsiyon ödeme tablosuna yazamıyorsa satışı nasıl yapıyor?", "sp_UyelikSatinAl üzerinde EXECUTE yetkisi var. Yordam ile tablolar aynı sahibe (dbo) ait olduğu için sahiplik zinciri devreye girer; yordamın içindeki INSERT’ler ayrıca yetki istemez."], ["Güvenlik", "Yetkileri nasıl sınadınız?", "EXECUTE AS USER ile ilgili kullanıcının yerine geçtik: usr_rapor UYE’yi okuyamadı (229), usr_resepsiyon sifre_hash’i okuyamadı (230) ve ödeme silemedi (229); REVERT ile geri döndük."], ["İşlem", "Transaction nedir, ACID?", "Ya hep ya hiç çalışan işlem birimi. Atomicity (bölünmez), Consistency (tutarlı), Isolation (birbirini etkilemez), Durability (COMMIT sonrası kalıcı)."], ["İşlem", "COMMIT ve ROLLBACK örneğiniz?", "Ders değiştirme: eski kaydı iptal et, yenisine kaydol. Zeynep’in değişikliği başarılı → COMMIT. Deniz dolu Reformer Pilates’e geçmek istedi, tetikleyici 50010 verdi → ROLLBACK ile eski CrossFit kaydı da geri geldi."], ["Yedek", "Yedeklemeyi nasıl yaptınız?", "BACKUP DATABASE … WITH INIT, FORMAT, CHECKSUM ile tam yedek; RESTORE VERIFYONLY ile doğrulama; RESTORE … WITH MOVE ile SporSalonuDB_Geri adıyla geri yükleme ve kayıt sayılarının karşılaştırılması."], ["Yedek", "Neden ayrı adla geri yüklediniz?", "Asıl veritabanının üzerine RESTORE, ona bağlı uygulamanın bağlantılarını keser. Ayrı adla geri yükleyip doğruladık; asıl veritabanına geri yükleme komutları betikte açıklama satırı olarak duruyor."], ["Sorun", "En çok zorlandığınız şey?", "Saat dilimi: Docker’daki sunucu UTC çalıştığı için akşam 21.00’den sonraki girişler ertesi güne yazılıyordu. Türkiye saatini döndüren dbo.fn_Simdi() fonksiyonunu yazıp bütün DEFAULT ve tetikleyicilerde onu kullandık."], ["Sorun", "Türkçe karakter sorunu yaşadınız mı?", "Evet; varchar ve N öneki olmadan Türkçe karakterler bozuluyordu. Metin sütunları nvarchar, veritabanı Turkish_CI_AS ve bütün sabitler N’…’ ile yazıldı."]], "hata": [["50001", "Tetikleyici: giriş gününde geçerli üyelik yok (salona giriş)"], ["50002", "Tetikleyici: hesap pasif veya dondurulmuş"], ["50003", "Tetikleyici: gelecek tarihli giriş"], ["50004", "Tetikleyici: çıkış yapmadan ikinci giriş"], ["50010", "Tetikleyici: ders kontenjanı dolu"], ["50011", "Tetikleyici: üyeliği olmayan derse kaydolamaz"], ["50020–50024", "sp_UyelikSatinAl: üye yok, pasif üye, paket yok, ödeme yöntemi geçersiz, geçmiş tarih"], ["547", "CHECK veya FOREIGN KEY ihlali (ör. CK_UYE_sifre_hash, FK_ODEME_UYELIK)"], ["2627", "UNIQUE veya PRIMARY KEY ihlali (ör. aynı TC ile ikinci üye)"], ["229", "Nesne üzerinde yetki yok (usr_rapor UYE’yi okuyamaz)"], ["230", "Sütun üzerinde yetki yok (resepsiyon sifre_hash’i göremez)"]]};
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KW = /\b(CREATE|OR|ALTER|TRIGGER|PROCEDURE|FUNCTION|VIEW|ON|AFTER|INSERT|UPDATE|DELETE|AS|BEGIN|END|SET|IF|NOT|EXISTS|SELECT|FROM|WHERE|AND|JOIN|LEFT|INNER|RETURN|RETURNS|ROLLBACK|COMMIT|TRANSACTION|THROW|DECLARE|INTO|VALUES|TRY|CATCH|GROUP|BY|ORDER|CASE|WHEN|THEN|ELSE|IS|NULL|IN|DISTINCT|COUNT|MAX|SUM|ISNULL|DATEADD|DATEDIFF|CAST|INT|DATE|NVARCHAR|DECIMAL|NOCOUNT|XACT_ABORT|BETWEEN|DESC|SCOPE_IDENTITY|TOP)\b/g;
+function hl(line){
+  const ci = line.indexOf('--');
+  let code = ci >= 0 ? line.slice(0, ci) : line, cm = ci >= 0 ? line.slice(ci) : '';
+  let out = esc(code).replace(/(N?&#39;[^]*?&#39;)/g, '\u0001$1\u0002');
+  out = out.split(/(\u0001[^\u0002]*\u0002)/).map(p => p.startsWith('\u0001') ? '<span class="st">' + p.slice(1, -1) + '</span>' : p.replace(KW, '<span class="kw">$1</span>')).join('');
+  return out + (cm ? '<span class="cm">' + esc(cm) + '</span>' : '');
+}
+// kod görüntüleyici
+function viewer(box, noteEl, key){
+  const K = DATA.kod[key], lines = K.kod.split('\n'), notes = {};
+  K.not_.forEach(([m, t]) => { const i = lines.findIndex(l => l.includes(m)); if (i >= 0 && !(i in notes)) notes[i] = t; });
+  box.innerHTML = lines.map((l, i) => `<div class="l${i in notes ? ' n' : ''}" data-i="${i}"><i>${i + 1}</i><code>${hl(l) || ' '}</code></div>`).join('');
+  box.onclick = e => { const r = e.target.closest('.l.n'); if (!r) return; box.querySelectorAll('.sel').forEach(x => x.classList.remove('sel')); r.classList.add('sel'); noteEl.textContent = `Satır ${+r.dataset.i + 1}: ` + notes[r.dataset.i]; };
+  return {
+    lines,
+    find: m => lines.findIndex(l => l.includes(m)),
+    mark(from, to, scroll){ box.querySelectorAll('.hi').forEach(x => x.classList.remove('hi')); if (from < 0) return; for (let i = from; i <= to; i++) box.children[i]?.classList.add('hi'); if (scroll) { const r = box.children[from]; box.scrollTo({top: r.offsetTop - 40, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); } },
+    note(m){ const i = lines.findIndex(l => l.includes(m)); if (i >= 0 && notes[i]) noteEl.textContent = `Satır ${i + 1}: ` + notes[i]; }
+  };
+}
+
+// ---------- ER haritası
+const svg = $('map'), V = DATA.varlik, E = DATA.iliski, W = 176, H = 46;
+const pos = Object.fromEntries(V.map(v => [v[0], {x: v[1], y: v[2]}]));
+function edgePts(a, b){
+  const A = pos[a], B = pos[b], dx = B.x - A.x, dy = B.y - A.y;
+  const cut = p => { const s = Math.min(Math.abs((W / 2 + 4) / (dx || 1e-9)), Math.abs((H / 2 + 4) / (dy || 1e-9))); return s; };
+  const s = cut();
+  return [A.x + dx * s, A.y + dy * s, B.x - dx * s, B.y - dy * s];
+}
+svg.innerHTML = E.map(([a, b], k) => { const [x1, y1, x2, y2] = edgePts(a, b); const ux = (x2 - x1), uy = (y2 - y1), L = Math.hypot(ux, uy) || 1, nx = -uy / L * 12, ny = ux / L * 12;
+  return `<g class="e" data-a="${a}" data-b="${b}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><text x="${x1 + ux / L * 16 + nx}" y="${y1 + uy / L * 16 + ny + 4}" text-anchor="middle">1</text><text x="${x2 - ux / L * 16 + nx}" y="${y2 - uy / L * 16 + ny + 4}" text-anchor="middle">N</text></g>`; }).join('')
+ + V.map(([n, x, y]) => `<g class="n${n === 'DERS_KAYIT' ? ' mn' : ''}" data-n="${n}" tabindex="0" role="button" aria-label="${n}"><rect x="${x - W / 2}" y="${y - H / 2}" width="${W}" height="${H}" rx="9"/><text x="${x}" y="${y + 5}" text-anchor="middle">${n}</text></g>`).join('');
+function pick(n){
+  svg.querySelectorAll('.n').forEach(g => { g.classList.toggle('sel', g.dataset.n === n); g.classList.toggle('rel', E.some(e => (e[0] === n && e[1] === g.dataset.n) || (e[1] === n && e[0] === g.dataset.n))); });
+  svg.querySelectorAll('.e').forEach(g => g.classList.toggle('on', g.dataset.a === n || g.dataset.b === n));
+  const v = V.find(x => x[0] === n), cols = DATA.sutun[n] || [];
+  const rel = E.filter(e => e[0] === n || e[1] === n);
+  $('mapPanel').innerHTML = `<h3>${esc(n)}</h3><p>${esc(v[3])}</p><div class="cols">${cols.map(c => `<span class="${c.pk ? 'pk' : ''}${c.fk ? ' fk' : ''}" title="${esc(c.t)}">${c.pk ? 'PK ' : ''}${c.fk ? 'FK ' : ''}${esc(c.n)}</span>`).join('')}</div>`
+   + `<ul class="rels">${rel.map(([a, b, ad, fk, ac]) => `<li><span class="tag">${a === n ? '1 → N' : 'N ← 1'}</span><b>${esc(a)}</b> ${esc(ad)} <b>${esc(b)}</b><br>FK: <code>${esc(fk)}</code><br><span style="color:var(--mut)">${esc(ac)}</span></li>`).join('') || '<li>Başka tabloyla ilişkisi yok.</li>'}</ul>`
+   + (n === 'DERS_KAYIT' ? '<p style="margin-top:10px"><b>Sınavda söyle:</b> UYE – DERS_PROGRAMI arası M:N ilişki bu ara tabloyla iki tane 1:N ilişkiye bölündü.</p>' : '');
+}
+svg.addEventListener('click', e => { const g = e.target.closest('.n'); if (g) pick(g.dataset.n); });
+svg.addEventListener('keydown', e => { const g = e.target.closest('.n'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(g.dataset.n); } });
+pick('UYE');
+
+// ---------- JOIN laboratuvarı
+let jt = 'LEFT';
+const jv = viewer($('jCode'), $('jWhy'), 's2');
+function join(){
+  $('jInner').classList.toggle('on', jt === 'INNER'); $('jLeft').classList.toggle('on', jt === 'LEFT');
+  const w = $('jWhere').checked;
+  const rows = DATA.ant.map(([id, ad, akt, s, k]) => { const out = (jt === 'INNER' && s === 0) || (w && !akt); return {ad, akt, s, k, out}; });
+  $('jBody').innerHTML = rows.map(r => `<tr class="${r.out ? 'out' : ''}"><td>${esc(r.ad)}</td><td>${r.akt}</td><td class="${!r.s && jt === 'LEFT' ? 'null' : ''}">${r.s || (jt === 'LEFT' ? '0 (NULL sayılmaz)' : '')}</td><td>${r.k}</td></tr>`).join('');
+  const n = rows.filter(r => !r.out).length;
+  $('jSay').textContent = `${jt} JOIN${w ? ' + WHERE' : ''} → ${n} satır`;
+  $('jWhy').textContent = jt === 'INNER'
+    ? 'INNER JOIN yalnız iki tabloda da eşleşen satırları getirir: hiç seansı olmayan antrenörler sonuçtan düştü. Hoca “seansı olmayanlar neden yok?” derse cevap budur.'
+    : 'LEFT JOIN soldaki ANTRENOR tablosunun bütün satırlarını korur; seansı olmayan antrenörün sağ taraf sütunları NULL gelir, COUNT(sütun) NULL saymadığı için 0 görünür.';
+  const a = jv.find('LEFT JOIN dbo.DERS_PROGRAMI'), b = jv.find('LEFT JOIN dbo.DERS_KAYIT');
+  jv.mark(a, b);
+  const code = $('jCode');
+  [a, b].forEach(i => { code.children[i].querySelector('code').innerHTML = hl(jv.lines[i].replace(/^(\s*)LEFT JOIN/, '$1' + (jt === 'INNER' ? 'INNER JOIN' : 'LEFT JOIN'))); });
+  const wi = jv.find('WHERE a.aktif_mi = 1'); code.children[wi].style.opacity = w ? 1 : .3;
+}
+$('jInner').onclick = () => { jt = 'INNER'; join(); }; $('jLeft').onclick = () => { jt = 'LEFT'; join(); }; $('jWhere').onchange = join;
+join();
+
+// ---------- Tetikleyici simülatörü
+const tv = viewer($('tCode'), $('tNote'), 'trg1');
+$('tUye').innerHTML = DATA.uye.map(u => `<option value="${u[0]}">${u[0]} – ${esc(u[1])} · ${esc(u[4])}</option>`).join('');
+$('tUye').value = '11';
+function tRun(){
+  const u = DATA.uye.find(x => x[0] == $('tUye').value), ic = $('tIc').checked, gel = $('tGelecek').checked;
+  const K = [
+    ['FK kontrolü (tetikleyiciden önce)', u[3] === 'yok', 'Msg 547: INSERT deyimi FOREIGN KEY kısıtlaması "FK_GIRIS_UYE" ile çakıştı.\nTetikleyici hiç çalışmadı: kısıtlar AFTER tetikleyiciden önce denetlenir.', null],
+    ['Kontrol 1 · gelecek tarihli giriş mi?', gel, 'Msg 50003, Level 16\nGelecek tarihli salon girişi kaydedilemez.', ['WHERE giris_zamani > DATEADD', 'THROW 50003', 'giris_zamani > DATEADD(MINUTE, 5']],
+    ['Kontrol 2 · hesap Aktif mi?', u[2] !== 'Aktif', 'Msg 50002, Level 16\nErişim engellendi: Üye hesabı pasif veya dondurulmuş durumda.', ['IF EXISTS (SELECT 1 FROM inserted i', 'THROW 50002', "WHERE u.durum <> N'Aktif'"]],
+    ['Kontrol 3 · bugün geçerli üyelik var mı?', u[3] !== 'gecerli', 'Msg 50001, Level 16\nErişim engellendi: Üyelik süresi dolmuş veya aktif bir üyelik bulunamadı.', ['@3', 'THROW 50001', 'WHERE NOT EXISTS (']],
+    ['Kontrol 4 · çıkış yapmadan ikinci giriş mi?', ic, 'Msg 50004, Level 16\nÜye zaten salonda: Önce çıkış yapılmalıdır.', ['-- Aynı gün içinde', 'THROW 50004', 'AND g.giris_id <> i.giris_id']],
+  ];
+  let stop = -1; K.some((k, i) => k[1] && (stop = i, true));
+  $('tSteps').innerHTML = K.map((k, i) => `<li class="${stop >= 0 && i > stop ? 'skip' : i === stop ? 'no' : 'ok'}"><b>${stop >= 0 && i > stop ? '–' : i === stop ? '✕' : '✓'}</b><span>${esc(k[0])}${i === stop ? ' → kural bozuldu, ROLLBACK' : stop >= 0 && i > stop ? ' (çalışmadı)' : ''}</span></li>`).join('');
+  if (stop < 0) {
+    $('tOut').innerHTML = '<div class="out okk">(1 row affected)\nGiriş kaydedildi: dört kontrolün hiçbiri tetiklenmedi, transaction kalıcı oldu.</div>';
+    tv.mark(-1); $('tNote').textContent = 'Bütün IF EXISTS koşulları yanlış çıktı; tetikleyici hiçbir şey yapmadan bitti ve INSERT kalıcı oldu.';
+  } else {
+    $('tOut').innerHTML = `<div class="out err">${esc(K[stop][2])}</div>`;
+    const m = K[stop][3];
+    if (m) { const t2 = tv.find('THROW 50002'); const a = m[0] === '@3' ? tv.lines.findIndex((l, i) => i > t2 && l.trim() === 'IF EXISTS (') : tv.find(m[0]); tv.mark(a, tv.find(m[1]) + 1, true); tv.note(m[2]); }
+    else { tv.mark(-1); $('tNote').textContent = 'Olmayan bir üye için önce yabancı anahtar kısıtı devreye girer. Sıralama: kısıtlar (PK, FK, CHECK, UNIQUE) → satır yazılır → AFTER tetikleyici.'; }
+  }
+}
+$('tRun').onclick = tRun; tRun();
+
+// ---------- Saklı yordam simülatörü
+const pv = viewer($('pCode'), $('pNote'), 'sp1');
+$('pUye').innerHTML = DATA.uye.map(u => `<option value="${u[0]}">${u[0]} – ${esc(u[1])} · ${esc(u[2])}</option>`).join('');
+$('pPaket').innerHTML = DATA.paket.map(p => `<option value="${p[0]}">${p[0]} – ${esc(p[1])} · ${p[2]} gün · ${p[3].toLocaleString('tr-TR')} TL</option>`).join('') + '<option value="99">99 – (olmayan / satıştan kalkmış paket)</option>';
+$('pUye').value = '11'; $('pPaket').value = '2';
+const gun = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x.toLocaleDateString('tr-TR'); };
+function pRun(){
+  const u = DATA.uye.find(x => x[0] == $('pUye').value), p = DATA.paket.find(x => x[0] == $('pPaket').value), y = $('pYon').value, b = $('pBas').value, now = new Date();
+  const K = [
+    ['Üye var mı?', u[3] === 'yok', '50020', 'Üye bulunamadı.'],
+    ['Üye Pasif mi?', u[2] === 'Pasif', '50021', 'Pasif durumdaki üyeye paket satılamaz.'],
+    ['Paket var ve satışta mı?', !p, '50022', 'Paket bulunamadı veya satışta değil.'],
+    ['Ödeme yöntemi geçerli mi?', !['Kredi Karti', 'Nakit', 'Havale'].includes(y), '50023', 'Geçersiz ödeme yöntemi. (Kredi Karti / Nakit / Havale)'],
+    ['Başlangıç geçmiş tarih mi?', b === 'dun', '50024', 'Üyelik başlangıç tarihi geçmiş bir tarih olamaz.'],
+  ];
+  let stop = -1; K.some((k, i) => k[1] && (stop = i, true));
+  const li = (c, s, t) => `<li class="${c}"><b>${s}</b><span>${t}</span></li>`;
+  let h = K.map((k, i) => li(stop >= 0 && i > stop ? 'skip' : i === stop ? 'no' : 'ok', stop >= 0 && i > stop ? '–' : i === stop ? '✕' : '✓', esc(k[0]) + (i === stop ? ` → THROW ${k[2]}` : ''))).join('');
+  if (stop >= 0) {
+    $('pSteps').innerHTML = h + li('skip', '–', 'BEGIN TRANSACTION hiç başlamadı: veritabanında hiçbir şey değişmedi.');
+    $('pOut').innerHTML = `<div class="out err">Msg ${K[stop][2]}, Level 16\n${esc(K[stop][3])}</div>`;
+    const i = pv.find('THROW ' + K[stop][2]); pv.mark(i - (K[stop][2] === '50022' ? 1 : 1), i, true); pv.note('THROW ' + K[stop][2]);
+    return;
+  }
+  let bas, basT;
+  if (b === 'bugun') { bas = now; basT = 'bugün (parametreyle verildi)'; }
+  else if (u[3] === 'gecerli') { bas = null; basT = 'süren üyeliğin bitişinin ertesi günü (yenileme)'; }
+  else { bas = now; basT = 'bugün (süren üyelik yok)'; }
+  const bit = bas ? gun(bas, p[2]) : `başlangıç + ${p[2]} gün`;
+  h += li('ok', '✓', `Başlangıç: ${esc(basT)}${bas ? ' → ' + bas.toLocaleDateString('tr-TR') : ''}; bitiş: ${esc(bit)}`);
+  h += li('ok', '✓', 'BEGIN TRANSACTION');
+  h += li('ok', '✓', `INSERT UYELIK → yeni uyelik_id (SCOPE_IDENTITY)`);
+  h += li('ok', '✓', `INSERT ODEME → ${p[3].toLocaleString('tr-TR')} TL, ${esc(y)}, Tamamlandi`);
+  h += li(u[2] === 'Dondurulmus' ? 'ok' : 'skip', u[2] === 'Dondurulmus' ? '✓' : '–', u[2] === 'Dondurulmus' ? 'UPDATE UYE → durum Dondurulmus’tan Aktif’e döndü' : 'UPDATE UYE → değişen satır yok (üye zaten Aktif)');
+  h += li('ok', '✓', 'COMMIT TRANSACTION → üç yazma birlikte kalıcı');
+  $('pSteps').innerHTML = h;
+  $('pOut').innerHTML = `<div class="out okk">uyelik_id | odeme_id | baslangic_tarihi | bitis_tarihi | tutar\n   yeni   |   yeni   | ${bas ? bas.toLocaleDateString('tr-TR') : 'yenileme günü'} | ${bit} | ${p[3]}.00${u[3] === 'bitmis' ? '\n\nArtık bu üye turnikeden geçebilir (TEST 7).' : ''}</div>`;
+  pv.mark(pv.find('BEGIN TRANSACTION;'), pv.find('COMMIT TRANSACTION;'), true); pv.note('BEGIN TRANSACTION;');
+}
+['pUye', 'pPaket', 'pYon', 'pBas'].forEach(i => $(i).onchange = pRun); $('pRun').onclick = pRun; pRun();
+
+// ---------- Kod okuyucu
+const KT = ['trg2', 'vw1', 'fn1', 's2', 's12', 'trg1', 'sp1'];
+const OZET = {
+  trg2: 'İki kural: üyeliği olmayan derse kaydolamaz (50011), kontenjan aşılamaz (50010). UPDATE’te de çalışır, çünkü iptal edilmiş kaydı tekrar Aktif yapmak da kontenjanı doldurur. TEST 4 ve TEST 5, ayrıca İŞLEM 2 bunu gösterir.',
+  vw1: 'Seans listesini ders adı, antrenör adı, kayıtlı sayı ve boş yerle verir. Resepsiyon ve antrenör rolleri tablolara değil bu görünüme bakar. Doluluk saklanmadığı için kayıt iptal edilince boş yer kendiliğinden artar (UPDATE örneği 10.2).',
+  fn1: 'Skaler fonksiyon. S1’de dbo.fn_KalanGun(u.uye_id) olarak kullanılır: Emre’nin bu üyeliğinde 3 gün kaldı ama yenilemeyle 94 gün döner.',
+  s2: 'Rubrikteki LEFT JOIN şartını karşılayan sorgu. Seansı olmayan 5 antrenör 0 ile görünür; INNER JOIN’de görünmezlerdi.',
+  s12: 'Anti-join: LEFT JOIN + IS NULL ile “eşi olmayanı” bulma. Sonuç: Kaan 10, Gizem 40, Oğuz 60 gün önce üyeliği bitmiş; Merve hesabı dondurulduğu için listede yok.',
+  trg1: 'Projenin en önemli kuralı. Yukarıdaki simülatörde adım adım çalıştırabilirsin.',
+  sp1: 'Paket satışının tamamı. Yukarıdaki simülatörde parametrelerle deneyebilirsin.'
+};
+let kv, kk = 'trg2';
+function kod(k){
+  kk = k; $('kTabs').innerHTML = KT.map(x => `<button data-k="${x}" class="${x === k ? 'on' : ''}">${esc(DATA.kod[x].ad)}</button>`).join('');
+  $('kNote').textContent = 'Turuncu numaralı bir satıra dokun.';
+  kv = viewer($('kCode'), $('kNote'), k);
+  $('kOzet').innerHTML = `<h3>${esc(DATA.kod[k].tur)}: ${esc(DATA.kod[k].ad)}</h3><p>${esc(OZET[k])}</p>`;
+}
+$('kTabs').onclick = e => { const b = e.target.closest('button'); if (b) kod(b.dataset.k); };
+$('kCopy').onclick = async () => { try { await navigator.clipboard.writeText(DATA.kod[kk].kod); $('kCopy').textContent = 'Kopyalandı'; } catch { $('kCopy').textContent = 'Kopyalanamadı'; } setTimeout(() => $('kCopy').textContent = 'Kodu kopyala', 1500); };
+kod('trg2');
+
+// ---------- Hata kodları
+$('codes').innerHTML = DATA.hata.map(([n, t]) => `<div><b>${n}</b>${esc(t)}</div>`).join('');
+
+// ---------- Soru kartları
+const KEY = 'ssdb-calisma-v1';
+let st = {}; try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { st = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+const Q = DATA.soru.map((q, i) => ({i, k: q[0], s: q[1], c: q[2]}));
+const KON = ['Hepsi', ...new Set(Q.map(q => q.k))];
+let konu = 'Hepsi', sira = [], cur = 0, acik = false;
+$('qN').textContent = Q.length;
+function liste(){ sira = Q.filter(q => konu === 'Hepsi' || q.k === konu).sort((a, b) => (st[a.i] === 1) - (st[b.i] === 1) || a.i - b.i); cur = 0; acik = false; }
+function qDraw(){
+  $('qKonu').innerHTML = KON.map(k => `<button data-k="${esc(k)}" class="${k === konu ? 'on' : ''}">${esc(k)}</button>`).join('');
+  const bil = Q.filter(q => st[q.i] === 1).length;
+  $('qBar').style.width = (bil / Q.length * 100) + '%';
+  $('qSay').textContent = `${bil} / ${Q.length} soruyu biliyorsun`;
+  const q = sira[cur];
+  $('qCard').innerHTML = q ? `<div class="k">${esc(q.k)} · ${cur + 1} / ${sira.length}${st[q.i] === 1 ? ' · biliyorsun' : ''}</div><div class="s">${esc(q.s)}</div>${acik ? `<div class="c">${esc(q.c)}</div>` : ''}
+    <div class="row">${acik ? '<button class="pri" id="qBil">Biliyorum</button><button id="qTek">Tekrar çalış</button>' : '<button class="pri" id="qAc">Cevabı göster</button><button id="qGec">Geç</button>'}</div>` : '<div class="s">Bu konuda soru yok.</div>';
+  $('qList').innerHTML = sira.map(x => `<details><summary><span class="d${st[x.i] === 1 ? ' b' : ''}"></span>${esc(x.s)}</summary><p>${esc(x.c)}</p></details>`).join('');
+}
+const ileri = () => { cur = (cur + 1) % Math.max(sira.length, 1); acik = false; qDraw(); };
+$('qCard').onclick = e => { const id = e.target.id; if (id === 'qAc') { acik = true; qDraw(); } else if (id === 'qGec') ileri(); else if (id === 'qBil') { st[sira[cur].i] = 1; save(); ileri(); } else if (id === 'qTek') { st[sira[cur].i] = 0; save(); ileri(); } };
+$('qKonu').onclick = e => { const b = e.target.closest('button'); if (b) { konu = b.dataset.k; liste(); qDraw(); } };
+document.addEventListener('keydown', e => { if (!e.target.closest || e.target.closest('input,select,textarea')) return; if (!document.getElementById('sorular').matches(':hover') && document.activeElement?.closest?.('#sorular') == null) return; if (e.key === ' ' && !acik) { e.preventDefault(); acik = true; qDraw(); } else if (e.key === 'ArrowRight') ileri(); });
+liste(); qDraw();
+}
+</script>
+</body>
+</html>
